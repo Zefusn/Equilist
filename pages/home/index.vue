@@ -60,16 +60,15 @@
           <!-- 日均成本区域 -->
           <view class="cost-card-bottom">
             <view class="cost-row">
-              <text class="cost-label">已使用</text>
-              <text class="cost-value">{{ item.useDays }} 天</text>
+              <text class="cost-daily" v-if="item.dailyCost">日均 {{ item.dailyCost }}</text>
+              <text class="cost-daily" v-else>暂无价格</text>
+              <view class="cost-right">
+                <text class="cost-days">{{ item.useDays }}</text>
+                <text class="cost-days-unit">天</text>
+              </view>
             </view>
             <view class="cost-bar-bg" v-if="item.costPercent > 0">
               <view class="cost-bar-fill" :style="{ width: item.costPercent + '%' }"></view>
-            </view>
-            <view class="cost-bar-labels">
-              <text class="cost-bar-text" v-if="item.dailyCost">日均 {{ item.dailyCost }}</text>
-              <text class="cost-bar-text" v-else>暂无价格</text>
-              <text class="cost-bar-text">越用越值</text>
             </view>
           </view>
         </view>
@@ -388,50 +387,53 @@ export default {
 /* 日均成本底部区域 */
 .cost-card-bottom {
   background: linear-gradient(135deg, #007AFF 0%, #5856D6 100%);
-  padding: 24rpx;
+  padding: 20rpx 24rpx 24rpx;
 }
 
 .cost-row {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
   margin-bottom: 16rpx;
 }
 
-.cost-label {
+.cost-right {
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
+}
+
+.cost-days {
+  font-size: 52rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1;
+}
+
+.cost-days-unit {
   font-size: 24rpx;
   color: rgba(255, 255, 255, 0.8);
 }
 
-.cost-value {
-  font-size: 40rpx;
-  font-weight: 700;
-  color: #FFFFFF;
+.cost-daily {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
+  padding-bottom: 8rpx;
 }
 
 .cost-bar-bg {
-  height: 10rpx;
+  height: 8rpx;
   background-color: rgba(255, 255, 255, 0.2);
   border-radius: 999rpx;
   overflow: hidden;
-  margin-bottom: 8rpx;
 }
 
 .cost-bar-fill {
   height: 100%;
-  background-color: #FFFFFF;
+  background-color: rgba(255, 255, 255, 0.8);
   border-radius: 999rpx;
   transition: width 0.5s ease;
-}
-
-.cost-bar-labels {
-  display: flex;
-  justify-content: space-between;
-}
-
-.cost-bar-text {
-  font-size: 20rpx;
-  color: rgba(255, 255, 255, 0.6);
 }
 
 /* 空状态 */

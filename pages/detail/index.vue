@@ -6,7 +6,7 @@
         <view class="nav-back" @tap="goBack">
           <text class="back-icon">‹</text>
         </view>
-        <text class="nav-title">物品详情</text>
+        <text class="nav-title">{{ goods.name || '物品详情' }}</text>
         <view class="nav-right"></view>
       </view>
     </view>
@@ -18,35 +18,26 @@
         <swiper
           class="image-swiper"
           :indicator-dots="goods.images.length > 1"
-          indicator-color="rgba(255, 255, 255, 0.5)"
-          indicator-active-color="#FFFFFF"
+          indicator-color="rgba(0, 0, 0, 0.15)"
+          indicator-active-color="#007AFF"
           :autoplay="false"
           :circular="true"
         >
           <swiper-item v-for="(img, index) in goods.images" :key="index">
-            <view class="image-wrap">
+            <view class="image-frame" @tap="previewImage(index)">
               <image
                 class="goods-image"
                 :src="img"
-                mode="aspectFit"
-                @tap="previewImage(index)"
+                mode="aspectFill"
               />
             </view>
           </swiper-item>
         </swiper>
       </view>
-      <view class="image-placeholder" v-else>
-        <text class="placeholder-icon">📦</text>
-        <text class="placeholder-text">暂无图片</text>
-      </view>
 
       <!-- 基础信息 -->
       <view class="info-card">
         <view class="card-title">基础信息</view>
-        <view class="info-row">
-          <text class="info-label">物品名称</text>
-          <text class="info-value">{{ goods.name || '-' }}</text>
-        </view>
         <view class="info-row">
           <text class="info-label">所属分类</text>
           <text class="info-value">{{ goods.categoryName || '未分类' }}</text>
@@ -339,6 +330,7 @@ export default {
   align-items: center;
   justify-content: center;
   padding-top: 400rpx;
+  background-color: #F2F2F7;
 }
 
 .loading-text {
@@ -349,43 +341,39 @@ export default {
 /* 图片区域 */
 .image-section {
   background-color: #FFFFFF;
+  margin: 20rpx 24rpx;
+  border-radius: 20rpx;
+  padding: 24rpx;
 }
 
 .image-swiper {
-  height: 500rpx;
+  height: 480rpx;
+  border-radius: 20rpx;
+  overflow: hidden;
+  background-color: #F8F8FA;
+  box-shadow:
+    inset 3rpx 3rpx 8rpx rgba(0, 0, 0, 0.04),
+    inset -3rpx -3rpx 8rpx rgba(255, 255, 255, 0.6);
 }
 
-.image-wrap {
+.image-frame {
   width: 100%;
-  height: 500rpx;
+  height: 480rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #F2F2F7;
+  box-sizing: border-box;
 }
 
 .goods-image {
-  width: 100%;
-  height: 100%;
-}
-
-.image-placeholder {
+  width: 400rpx;
   height: 400rpx;
+  border-radius: 20rpx;
   background-color: #FFFFFF;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.placeholder-icon {
-  font-size: 100rpx;
-  margin-bottom: 16rpx;
-}
-
-.placeholder-text {
-  font-size: 28rpx;
-  color: #8E8E93;
+  box-shadow:
+    12rpx 12rpx 28rpx rgba(0, 0, 0, 0.1),
+    -12rpx -12rpx 28rpx rgba(255, 255, 255, 0.95),
+    inset 2rpx 2rpx 4rpx rgba(255, 255, 255, 0.6);
 }
 
 /* 信息卡片 */
@@ -508,7 +496,7 @@ export default {
   padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
   display: flex;
   gap: 24rpx;
-  box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.05);
+  box-shadow: 0 -8rpx 24rpx rgba(0, 0, 0, 0.06);
   z-index: 100;
 }
 
@@ -529,7 +517,9 @@ export default {
 
 .edit-btn {
   background-color: #007AFF;
-  box-shadow: 0 8rpx 24rpx rgba(0, 122, 255, 0.3);
+  box-shadow:
+    6rpx 6rpx 16rpx rgba(0, 122, 255, 0.2),
+    -4rpx -4rpx 12rpx rgba(255, 255, 255, 0.5);
 }
 
 .edit-btn .action-icon,
@@ -540,6 +530,9 @@ export default {
 .delete-btn {
   background-color: #FFFFFF;
   border: 2rpx solid #FF3B30;
+  box-shadow:
+    6rpx 6rpx 16rpx rgba(0, 0, 0, 0.06),
+    -6rpx -6rpx 16rpx rgba(255, 255, 255, 0.8);
 }
 
 .delete-btn .action-icon,

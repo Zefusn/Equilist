@@ -28,7 +28,6 @@
     <view class="filter-wrapper">
       <scroll-view scroll-x class="filter-scroll">
         <view class="filter-list">
-          <!-- 分类筛选 -->
           <view
             class="filter-tag"
             :class="{ active: currentCategory === '' }"
@@ -45,8 +44,6 @@
           >
             <text>{{ item.name }}</text>
           </view>
-
-          <!-- 状态筛选 -->
           <view class="filter-divider"></view>
           <view
             class="filter-tag"
@@ -72,42 +69,43 @@
     <view class="list-wrapper">
       <view v-if="filteredList.length > 0">
         <view
-          class="list-item"
+          class="cost-card"
           v-for="item in filteredList"
           :key="item.id"
           @tap="goToDetail(item.id)"
-          @touchstart="onTouchStart($event, item.id)"
-          @touchmove="onTouchMove($event, item.id)"
-          @touchend="onTouchEnd($event, item.id)"
         >
-          <view class="item-main" :style="{ transform: `translateX(${getSlideX(item.id)}px)` }">
+          <!-- 顶部：图片 + 基本信息 -->
+          <view class="cost-card-top">
             <image
-              class="item-img"
+              class="cost-card-img"
               :src="getFirstImage(item)"
               mode="aspectFill"
             />
-            <view class="item-info">
-              <text class="item-name">{{ item.name }}</text>
-              <view class="item-meta">
-                <view class="item-status" :style="{ backgroundColor: getStatusBg(item.status) }">
-                  <text class="item-status-text" :style="{ color: getStatusColor(item.status) }">
-                    {{ getStatusText(item.status) }}
-                  </text>
-                </view>
-                <text class="item-daily-cost" v-if="item.dailyCost">{{ item.dailyCost }}</text>
+            <view class="cost-card-info">
+              <text class="cost-card-name">{{ item.name }}</text>
+              <view class="cost-card-status">
+                <view class="status-dot" :style="{ backgroundColor: getStatusColor(item.status) }"></view>
+                <text class="status-text">{{ getStatusText(item.status) }}</text>
               </view>
             </view>
-            <view class="item-right">
-              <text class="item-price" v-if="item.price">¥{{ formatPrice(item.price) }}</text>
-              <text class="item-arrow">›</text>
+            <view class="cost-card-price">
+              <text class="price-value">¥{{ formatPrice(item.price) }}</text>
+              <text class="price-label">购入价</text>
             </view>
           </view>
-          <view class="item-actions" :style="{ opacity: slideId === item.id ? 1 : 0 }">
-            <view class="action-btn edit" @tap.stop="editItem(item.id)">
-              <text>编辑</text>
+
+          <!-- 日均成本区域 -->
+          <view class="cost-card-bottom">
+            <view class="cost-row">
+              <text class="cost-daily" v-if="item.dailyCost">日均 {{ item.dailyCost }}</text>
+              <text class="cost-daily" v-else>暂无价格</text>
+              <view class="cost-right">
+                <text class="cost-days">{{ item.useDays }}</text>
+                <text class="cost-days-unit">天</text>
+              </view>
             </view>
-            <view class="action-btn delete" @tap.stop="deleteItem(item.id)">
-              <text>删除</text>
+            <view class="cost-bar-bg" v-if="item.costPercent > 0">
+              <view class="cost-bar-fill" :style="{ width: item.costPercent + '%' }"></view>
             </view>
           </view>
         </view>
@@ -134,7 +132,7 @@
 </template>
 
 <script>
-import { GOODS_STATUS, formatDailyCost } from '@/utils/common.js'
+import { GOODS_STATUS, formatDailyCost, calcUseDays } from '@/utils/common.js'
 import { getStatusBarHeight } from '@/utils/system.js'
 
 export default {
@@ -151,10 +149,6 @@ export default {
       page: 1,
       pageSize: 20,
       statusMap: GOODS_STATUS,
-      // 滑动相关
-      slideId: null,
-      startX: 0,
-      moveX: 0
     }
   },
   onLoad() {
@@ -167,9 +161,7 @@ export default {
   onPullDownRefresh() {
     this.page = 1
     this.loadData()
-    setTimeout(() => {
-      uni.stopPullDownRefresh()
-    }, 1000)
+    setTimeout(() => { uni.stopPullDownRefresh() }, 1000)
   },
   onReachBottom() {
     if (this.hasMore) {
@@ -178,7 +170,6 @@ export default {
     }
   },
   methods: {
-
     loadData() {
       this.loadCategories()
       this.loadGoods()
@@ -202,16 +193,12 @@ export default {
     },
 
     loadMore() {
-      // 模拟加载更多
-      setTimeout(() => {
-        this.filterGoods()
-      }, 500)
+      setTimeout(() => { this.filterGoods() }, 500)
     },
 
     filterGoods() {
       let list = [...this.goodsList]
 
-      // 关键词搜索
       if (this.keyword) {
         const kw = this.keyword.toLowerCase()
         list = list.filter(item => {
@@ -220,26 +207,30 @@ export default {
         })
       }
 
-      // 分类筛选
       if (this.currentCategory !== '') {
         list = list.filter(item => item.categoryId == this.currentCategory)
       }
 
-      // 状态筛选
       if (this.currentStatus !== '') {
         list = list.filter(item => item.status == this.currentStatus)
       }
 
-      // 按创建时间倒序
-      list.sort((a, b) => new Date(b.createTime) - new Date(a.createTime))
+      list.sort((a, b) => new Date(b.createTime || 0) - new Date(a.createTime || 0))
 
-      // 添加日均成本
-      list = list.map(item => ({
-        ...item,
-        dailyCost: formatDailyCost(item.price, item.buyTime)
-      }))
+      // 添加日均成本数据
+      list = list.map(item => {
+        const days = calcUseDays(item.buyTime)
+        const price = parseFloat(item.price) || 0
+        const percent = days > 0 && price > 0 ? Math.min(Math.round((days / 365) * 100), 100) : 0
+        const dailyCostStr = formatDailyCost(item.price, item.buyTime)
+        return {
+          ...item,
+          dailyCost: dailyCostStr ? dailyCostStr.replace('/天', '') : '',
+          useDays: days || 0,
+          costPercent: percent
+        }
+      })
 
-      // 分页
       const start = 0
       const end = this.page * this.pageSize
       this.filteredList = list.slice(start, end)
@@ -276,9 +267,7 @@ export default {
     },
 
     getFirstImage(item) {
-      if (item.images && item.images.length > 0) {
-        return item.images[0]
-      }
+      if (item.images && item.images.length > 0) return item.images[0]
       return '/static/default.png'
     },
 
@@ -295,92 +284,15 @@ export default {
     },
 
     formatPrice(price) {
-      return parseFloat(price).toFixed(2)
-    },
-
-    // 滑动相关方法
-    onTouchStart(e, id) {
-      this.startX = e.touches[0].clientX
-      this.moveX = 0
-    },
-
-    onTouchMove(e, id) {
-      const currentX = e.touches[0].clientX
-      this.moveX = currentX - this.startX
-
-      // 只允许左滑
-      if (this.moveX < 0) {
-        this.slideId = id
-      }
-    },
-
-    onTouchEnd(e, id) {
-      if (this.moveX > -50) {
-        // 滑动距离不够，恢复
-        this.slideId = null
-      }
-    },
-
-    getSlideX(id) {
-      if (this.slideId === id) {
-        return Math.max(this.moveX, -160)
-      }
-      return 0
-    },
-
-    editItem(id) {
-      this.slideId = null
-      uni.navigateTo({
-        url: `/pages/add/index?id=${id}`
-      })
-    },
-
-    async deleteItem(id) {
-      this.slideId = null
-      const confirmed = await new Promise(resolve => {
-        uni.showModal({
-          title: '确认删除',
-          content: '删除后将无法恢复，确认删除该物品吗？',
-          confirmText: '删除',
-          confirmColor: '#FF3B30',
-          success: (res) => {
-            resolve(res.confirm)
-          }
-        })
-      })
-
-      if (confirmed) {
-        try {
-          const index = this.goodsList.findIndex(item => item.id === id)
-          if (index > -1) {
-            this.goodsList.splice(index, 1)
-            uni.setStorageSync('hw_goods', this.goodsList)
-            this.filterGoods()
-            uni.showToast({
-              title: '删除成功',
-              icon: 'success'
-            })
-          }
-        } catch (e) {
-          console.error('删除失败:', e)
-          uni.showToast({
-            title: '删除失败',
-            icon: 'none'
-          })
-        }
-      }
+      return parseFloat(price || 0).toFixed(2)
     },
 
     goToDetail(id) {
-      uni.navigateTo({
-        url: `/pages/detail/index?id=${id}`
-      })
+      uni.navigateTo({ url: '/pages/detail/index?id=' + id })
     },
 
     goToAdd() {
-      uni.navigateTo({
-        url: '/pages/add/index'
-      })
+      uni.navigateTo({ url: '/pages/add/index' })
     }
   }
 }
@@ -500,46 +412,42 @@ export default {
   padding: 16rpx 24rpx;
 }
 
-.list-item {
-  position: relative;
-  margin-bottom: 16rpx;
+/* 卡片 */
+.cost-card {
   border-radius: 20rpx;
+  margin-bottom: 20rpx;
   overflow: hidden;
   background-color: #FFFFFF;
   box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.05);
 }
 
-.item-main {
+.cost-card:active {
+  opacity: 0.95;
+}
+
+.cost-card-top {
   display: flex;
   align-items: center;
   padding: 24rpx;
-  background-color: #FFFFFF;
-  transition: transform 0.2s ease;
-  position: relative;
-  z-index: 2;
 }
 
-.item-main:active {
-  background-color: #F8F8FA;
-}
-
-.item-img {
-  width: 120rpx;
-  height: 120rpx;
+.cost-card-img {
+  width: 100rpx;
+  height: 100rpx;
   border-radius: 16rpx;
   background-color: #F2F2F7;
   flex-shrink: 0;
 }
 
-.item-info {
+.cost-card-info {
   flex: 1;
   margin: 0 20rpx;
   min-width: 0;
 }
 
-.item-name {
+.cost-card-name {
   font-size: 30rpx;
-  font-weight: 500;
+  font-weight: 600;
   color: #1C1C1E;
   display: block;
   margin-bottom: 8rpx;
@@ -548,74 +456,92 @@ export default {
   white-space: nowrap;
 }
 
-.item-meta {
+.cost-card-status {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 8rpx;
 }
 
-.item-status {
-  display: inline-block;
-  padding: 4rpx 16rpx;
-  border-radius: 999rpx;
+.status-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
 }
 
-.item-status-text {
-  font-size: 22rpx;
-  font-weight: 500;
+.status-text {
+  font-size: 24rpx;
+  color: #8E8E93;
 }
 
-.item-daily-cost {
-  font-size: 22rpx;
-  color: #FF9500;
-  font-weight: 500;
-}
-
-.item-right {
+.cost-card-price {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-end;
   flex-shrink: 0;
 }
 
-.item-price {
-  font-size: 30rpx;
-  font-weight: 600;
+.price-value {
+  font-size: 32rpx;
+  font-weight: 700;
   color: #1C1C1E;
-  margin-right: 12rpx;
 }
 
-.item-arrow {
-  font-size: 36rpx;
-  color: #C7C7CC;
+.price-label {
+  font-size: 20rpx;
+  color: #8E8E93;
+  margin-top: 4rpx;
 }
 
-/* 滑动操作按钮 */
-.item-actions {
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
+/* 日均成本底部区域 */
+.cost-card-bottom {
+  background: linear-gradient(135deg, #007AFF 0%, #5856D6 100%);
+  padding: 20rpx 24rpx 24rpx;
+}
+
+.cost-row {
   display: flex;
-  z-index: 1;
-  transition: opacity 0.2s ease;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
 }
 
-.action-btn {
-  width: 160rpx;
+.cost-right {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28rpx;
-  font-weight: 500;
+  align-items: baseline;
+  gap: 4rpx;
+}
+
+.cost-days {
+  font-size: 52rpx;
+  font-weight: 700;
   color: #FFFFFF;
+  line-height: 1;
 }
 
-.action-btn.edit {
-  background-color: #007AFF;
+.cost-days-unit {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.8);
 }
 
-.action-btn.delete {
-  background-color: #FF3B30;
+.cost-daily {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
+  padding-bottom: 8rpx;
+}
+
+.cost-bar-bg {
+  height: 8rpx;
+  background-color: rgba(255, 255, 255, 0.2);
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.cost-bar-fill {
+  height: 100%;
+  background-color: rgba(255, 255, 255, 0.8);
+  border-radius: 999rpx;
+  transition: width 0.5s ease;
 }
 
 /* 空状态 */

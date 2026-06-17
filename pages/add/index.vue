@@ -141,6 +141,14 @@
       </view>
     </view>
 
+    <!-- 图片裁剪弹窗 -->
+    <image-cropper
+      :src="cropSrc"
+      :visible="showCropper"
+      @crop="onCropConfirm"
+      @cancel="onCropCancel"
+    />
+
     <!-- 分类选择弹窗 -->
     <view class="picker-mask" v-if="showCategory" @tap="showCategory = false">
       <view class="picker-container" @tap.stop>
@@ -199,8 +207,10 @@
 <script>
 import { GOODS_STATUS } from '@/utils/common.js'
 import { getStatusBarHeight } from '@/utils/system.js'
+import ImageCropper from '@/components/image-cropper/image-cropper.vue'
 
 export default {
+  components: { ImageCropper },
   data() {
     return {
       statusBarHeight: 0,
@@ -222,7 +232,10 @@ export default {
       showCategory: false,
       showStatus: false,
       tempCategory: '',
-      tempStatus: ''
+      tempStatus: '',
+      showCropper: false,
+      cropSrc: '',
+      tempCropFiles: []
     }
   },
   onLoad(options) {
@@ -337,10 +350,31 @@ export default {
             }
             return true
           })
-          const newImages = validFiles.map(file => file.path)
-          this.formData.images = [...this.formData.images, ...newImages].slice(0, 9)
+          if (validFiles.length > 0) {
+            this.tempCropFiles = validFiles.map(file => file.path)
+            this.cropSrc = this.tempCropFiles[0]
+            this.showCropper = true
+          }
         }
       })
+    },
+
+    onCropConfirm(croppedPath) {
+      this.formData.images = [...this.formData.images, croppedPath].slice(0, 9)
+      this.showCropper = false
+      // 如果还有待裁剪的图片，继续裁剪下一张
+      this.tempCropFiles.shift()
+      if (this.tempCropFiles.length > 0 && this.formData.images.length < 9) {
+        setTimeout(() => {
+          this.cropSrc = this.tempCropFiles[0]
+          this.showCropper = true
+        }, 300)
+      }
+    },
+
+    onCropCancel() {
+      this.showCropper = false
+      this.tempCropFiles = []
     },
 
     previewImage(index) {
