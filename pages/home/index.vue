@@ -3,7 +3,7 @@
     <!-- 顶部标题栏 -->
     <view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="header-content">
-        <text class="page-title">衡物</text>
+        <text class="page-title">物笺</text>
       </view>
     </view>
 

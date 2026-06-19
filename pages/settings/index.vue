@@ -35,7 +35,7 @@
       <!-- 登录弹窗：头像+昵称一起获取 -->
       <view class="modal-mask" v-if="showLoginModal" @tap="showLoginModal = false">
         <view class="login-modal" @tap.stop>
-          <text class="login-modal-title">欢迎使用衡物</text>
+          <text class="login-modal-title">欢迎使用物笺</text>
           <text class="login-modal-desc">请选择头像和设置昵称</text>
           <button class="avatar-btn-login" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
             <image class="avatar-login" :src="loginForm.avatar || '/static/default-avatar.png'" mode="aspectFill" />
@@ -131,9 +131,9 @@
     <view class="modal-mask" v-if="showAboutModal" @tap="showAboutModal = false">
       <view class="modal-container" @tap.stop>
         <view class="modal-icon">
-          <text class="app-icon">恒</text>
+          <text class="app-icon">物</text>
         </view>
-        <text class="modal-title">衡物</text>
+        <text class="modal-title">物笺</text>
         <text class="modal-version">版本 1.0.0</text>
         <text class="modal-desc">个人资产管理助手</text>
         <text class="modal-desc">记录每一件物品的价值</text>

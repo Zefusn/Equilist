@@ -1,7 +1,7 @@
 {
   "name": "hengwu-server",
   "version": "1.0.0",
-  "description": "衡物 - 个人资产管理小程序后端",
+  "description": "物笺 - 个人资产管理小程序后端",
   "main": "app.js",
   "scripts": {
     "start": "node app.js",

@@ -1,4 +1,4 @@
--- 衡物 - 个人资产管理小程序数据库初始化脚本
+-- 物笺 - 个人资产管理小程序数据库初始化脚本
 -- 使用前请先创建数据库: CREATE DATABASE hengwu DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 USE hengwu;
