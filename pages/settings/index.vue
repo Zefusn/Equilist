@@ -208,7 +208,9 @@ export default {
     loadUserInfo() {
       try {
         const app = getApp()
-        this.isLogin = app.globalData.isLogin || false
+        if (app && app.globalData) {
+          this.isLogin = app.globalData.isLogin || false
+        }
         if (this.isLogin) {
           const userInfo = uni.getStorageSync('hw_user_info')
           if (userInfo) {

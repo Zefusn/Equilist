@@ -158,6 +158,16 @@ export default {
     this.loadData()
   },
   onShow() {
+    // 检测日期变化，如果日期变了则强制刷新
+    try {
+      const app = getApp()
+      if (app && app.globalData && app.globalData.dateChanged) {
+        console.log('[List] 检测到日期变化，刷新数据')
+        app.globalData.dateChanged = false
+      }
+    } catch (e) {
+      // getApp 可能未就绪
+    }
     this.loadData()
   },
   onPullDownRefresh() {

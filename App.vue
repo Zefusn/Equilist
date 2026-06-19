@@ -1,8 +1,12 @@
 <script>
+import { startDateChangeListener } from '@/utils/common.js'
+
 export default {
   onLaunch() {
     // 检查登录态
     this.checkLogin()
+    // 启动日期变化监听
+    this.initDateChangeListener()
   },
   onShow() {},
   onHide() {},
@@ -14,11 +18,29 @@ export default {
         // 有token，设置全局登录状态
         this.globalData.isLogin = true
       }
+    },
+
+    /**
+     * 初始化日期变化监听器
+     * 当日期变化时（跨过零点），设置全局标记，页面 onShow 时会检测并刷新
+     */
+    initDateChangeListener() {
+      this.globalData.stopDateChangeListener = startDateChangeListener((newDate) => {
+        console.log('[App] 日期变化，触发全局刷新:', newDate)
+        // 设置全局标记，页面 onShow 时会检测
+        this.globalData.dateChanged = true
+        this.globalData.lastDate = newDate
+      })
+      // 记录当前日期
+      this.globalData.lastDate = new Date().toISOString().slice(0, 10)
     }
   },
   globalData: {
     isLogin: false,
-    userInfo: null
+    userInfo: null,
+    dateChanged: false,
+    lastDate: '',
+    stopDateChangeListener: null
   }
 }
 </script>

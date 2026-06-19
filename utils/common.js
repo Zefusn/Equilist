@@ -2,6 +2,72 @@
  * 公共工具函数
  */
 
+// ==================== 日期变化监听 ====================
+
+/**
+ * 获取当前日期字符串 YYYY-MM-DD
+ * @returns {string}
+ */
+export const getCurrentDateStr = () => {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+// 记录当前日期，用于检测日期变化（延迟初始化）
+let currentDate = ''
+
+/**
+ * 计算距离下一个零点的毫秒数
+ * @returns {number}
+ */
+export const getMsToNextMidnight = () => {
+  const now = new Date()
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  return tomorrow.getTime() - now.getTime()
+}
+
+/**
+ * 启动日期变化监听器
+ * 当日期变化时（跨过零点），触发回调函数
+ * @param {Function} onDateChange - 日期变化时的回调函数
+ * @returns {Function} - 停止监听的函数
+ */
+export const startDateChangeListener = (onDateChange) => {
+  let timer = null
+
+  // 首次调用时初始化 currentDate
+  if (!currentDate) {
+    currentDate = getCurrentDateStr()
+  }
+
+  const checkDateChange = () => {
+    const newDate = getCurrentDateStr()
+    if (newDate !== currentDate) {
+      currentDate = newDate
+      console.log('[DateChangeListener] 日期变化:', newDate)
+      if (typeof onDateChange === 'function') {
+        onDateChange(newDate)
+      }
+    }
+    // 设置下一个检查点：距离下一个零点
+    timer = setTimeout(checkDateChange, getMsToNextMidnight())
+  }
+
+  // 启动检查
+  checkDateChange()
+
+  // 返回停止函数
+  return () => {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
+}
+
 /**
  * 格式化日期
  * @param {Date|string|number} date - 日期对象或时间戳
@@ -224,6 +290,11 @@ export const showError = (title) => {
 }
 
 export default {
+  // 日期变化监听
+  getCurrentDateStr,
+  getMsToNextMidnight,
+  startDateChangeListener,
+  // 日期格式化
   formatDate,
   formatAmount,
   debounce,
