@@ -1,51 +1,29 @@
 <template>
-  <view class="cropper-modal" v-if="visible" @touchmove.prevent>
+  <view class="cropper-modal" v-if="visible">
     <!-- 顶部提示 -->
     <view class="cropper-header">
-      <text class="cropper-hint">拖动图片调整位置，双指缩放</text>
+      <text class="cropper-hint">拖动调整位置，双指缩放</text>
     </view>
 
     <!-- 裁剪区域 -->
     <view class="cropper-body">
-      <!-- 图片（可拖动） -->
-      <movable-area class="move-area">
-        <movable-view
-          class="move-view"
-          direction="all"
-          :x="offsetX"
-          :y="offsetY"
-          :scale="true"
-          :scale-min="scaleMin"
-          :scale-max="3"
-          :scale-value="scale"
-          damping="20"
-          friction="5"
-          @scale="onScale"
-          @change="onMove"
-        >
-          <image
-            class="source-img"
-            :src="src"
-            mode="aspectFit"
-            :style="imgStyle"
-          />
-        </movable-view>
-      </movable-area>
+      <!-- 可拖动缩放的图片 -->
+      <image
+        class="drag-img"
+        :src="src"
+        mode="aspectFit"
+        :style="imgStyle"
+        @touchstart="onTouchStart"
+        @touchmove="onTouchMove"
+        @touchend="onTouchEnd"
+      />
 
-      <!-- 裁剪框遮罩 -->
-      <view class="mask-layer">
-        <!-- 四个遮罩区域 -->
-        <view class="mask-top" :style="maskTopStyle"></view>
-        <view class="mask-bottom" :style="maskBottomStyle"></view>
-        <view class="mask-left" :style="maskLeftStyle"></view>
-        <view class="mask-right" :style="maskRightStyle"></view>
-        <!-- 裁剪框 -->
-        <view class="crop-frame" :style="cropFrameStyle">
-          <view class="crop-corner crop-corner-tl"></view>
-          <view class="crop-corner crop-corner-tr"></view>
-          <view class="crop-corner crop-corner-bl"></view>
-          <view class="crop-corner crop-corner-br"></view>
-        </view>
+      <!-- 裁剪框 + box-shadow 遮罩 -->
+      <view class="crop-frame" :style="frameStyle">
+        <view class="crop-corner corner-tl"></view>
+        <view class="crop-corner corner-tr"></view>
+        <view class="crop-corner corner-bl"></view>
+        <view class="crop-corner corner-br"></view>
       </view>
     </view>
 
@@ -59,10 +37,10 @@
       </view>
     </view>
 
-    <!-- 隐藏的画布用于导出 -->
+    <!-- 隐藏画布 -->
     <canvas
-      class="export-canvas"
       canvas-id="cropCanvas"
+      class="export-canvas"
       :style="{ width: canvasSize + 'px', height: canvasSize + 'px' }"
     ></canvas>
   </view>
@@ -72,105 +50,80 @@
 export default {
   name: 'ImageCropper',
   props: {
-    src: {
-      type: String,
-      default: ''
-    },
-    visible: {
-      type: Boolean,
-      default: false
-    }
+    src: { type: String, default: '' },
+    visible: { type: Boolean, default: false }
   },
   data() {
-    const sysInfo = uni.getSystemInfoSync()
-    const screenWidth = sysInfo.windowWidth
-    // 裁剪框占屏幕宽度 80%
-    const cropSize = Math.floor(screenWidth * 0.8)
-    const cropLeft = Math.floor((screenWidth - cropSize) / 2)
-    const cropperTop = 180 // 顶部提示区高度
-    const moveAreaHeight = sysInfo.windowHeight - cropperTop - 120 // 减去头尾
-
+    const sys = uni.getSystemInfoSync()
+    const sw = sys.windowWidth
+    const cropSize = Math.floor(sw * 0.75)
     return {
-      screenWidth,
-      screenHeight: sysInfo.windowHeight,
+      sw,
+      sh: sys.windowHeight,
       cropSize,
-      cropLeft,
-      cropTop: Math.floor((moveAreaHeight - cropSize) / 2),
-      moveAreaHeight,
+      cropX: 0,
+      cropY: 0,
       imgW: 0,
       imgH: 0,
-      offsetX: 0,
-      offsetY: 0,
+      imgX: 0,
+      imgY: 0,
       scale: 1,
-      scaleMin: 1,
-      lastMoveX: 0,
-      lastMoveY: 0,
-      canvasSize: 800
+      canvasSize: 800,
+      touching: false,
+      lastX1: 0,
+      lastY1: 0,
+      lastX2: 0,
+      lastY2: 0,
+      isPinch: false
     }
   },
   computed: {
     imgStyle() {
       return {
         width: this.imgW + 'px',
-        height: this.imgH + 'px'
+        height: this.imgH + 'px',
+        left: this.imgX + 'px',
+        top: this.imgY + 'px'
       }
     },
-    cropFrameStyle() {
+    frameStyle() {
       return {
-        left: this.cropLeft + 'px',
-        top: this.cropTop + 'px',
         width: this.cropSize + 'px',
-        height: this.cropSize + 'px'
-      }
-    },
-    maskTopStyle() {
-      return { height: this.cropTop + 'px' }
-    },
-    maskBottomStyle() {
-      const h = this.moveAreaHeight - this.cropTop - this.cropSize
-      return { height: (h > 0 ? h : 0) + 'px' }
-    },
-    maskLeftStyle() {
-      return {
-        top: this.cropTop + 'px',
-        width: this.cropLeft + 'px',
-        height: this.cropSize + 'px'
-      }
-    },
-    maskRightStyle() {
-      return {
-        top: this.cropTop + 'px',
-        width: this.cropLeft + 'px',
-        height: this.cropSize + 'px'
+        height: this.cropSize + 'px',
+        left: this.cropX + 'px',
+        top: this.cropY + 'px'
       }
     }
   },
   watch: {
-    src(val) {
-      if (val) this.initImage()
-    },
-    visible(val) {
-      if (val && this.src) this.initImage()
+    visible(v) {
+      if (v && this.src) this.$nextTick(() => this.initImage())
     }
   },
   methods: {
     initImage() {
+      // 查询裁剪框实际位置
+      uni.createSelectorQuery().in(this).select('.crop-frame').boundingClientRect(rect => {
+        if (rect) {
+          this.cropX = rect.left
+          this.cropY = rect.top
+          this.cropSize = rect.width
+        }
+        this.loadImage()
+      }).exec()
+    },
+
+    loadImage() {
       uni.getImageInfo({
         src: this.src,
         success: (info) => {
           const { width, height } = info
-          // 让图片短边至少等于裁剪框大小
-          const ratio = Math.max(this.cropSize / width, this.cropSize / height)
-          this.imgW = Math.floor(width * ratio)
-          this.imgH = Math.floor(height * ratio)
-          this.scaleMin = ratio > 1 ? 1 : 1
-
-          // 居中放置
-          this.offsetX = Math.floor((this.imgW - this.cropSize) / 2 - this.cropLeft)
-          this.offsetY = Math.floor((this.imgH - this.cropSize) / 2 - this.cropTop)
+          const r = Math.max(this.cropSize / width, this.cropSize / height)
+          this.imgW = Math.floor(width * r)
+          this.imgH = Math.floor(height * r)
           this.scale = 1
-          this.lastMoveX = this.offsetX
-          this.lastMoveY = this.offsetY
+          this.imgX = this.cropX - Math.floor((this.imgW - this.cropSize) / 2)
+          this.imgY = this.cropY - Math.floor((this.imgH - this.cropSize) / 2)
         },
         fail: () => {
           uni.showToast({ title: '图片加载失败', icon: 'none' })
@@ -179,13 +132,63 @@ export default {
       })
     },
 
-    onMove(e) {
-      this.lastMoveX = e.detail.x
-      this.lastMoveY = e.detail.y
+    getTouches(e) {
+      const t = e.touches
+      if (t.length === 1) return [{ x: t[0].clientX, y: t[0].clientY }]
+      return [
+        { x: t[0].clientX, y: t[0].clientY },
+        { x: t[1].clientX, y: t[1].clientY }
+      ]
     },
 
-    onScale(e) {
-      this.scale = e.detail.scale
+    onTouchStart(e) {
+      const pts = this.getTouches(e)
+      this.touching = true
+      if (pts.length === 2) {
+        this.isPinch = true
+        this.lastX1 = pts[0].x
+        this.lastY1 = pts[0].y
+        this.lastX2 = pts[1].x
+        this.lastY2 = pts[1].y
+      } else {
+        this.isPinch = false
+        this.lastX1 = pts[0].x
+        this.lastY1 = pts[0].y
+      }
+    },
+
+    onTouchMove(e) {
+      if (!this.touching) return
+      e.preventDefault && e.preventDefault()
+      const pts = this.getTouches(e)
+
+      if (this.isPinch && pts.length === 2) {
+        const d0 = Math.hypot(this.lastX2 - this.lastX1, this.lastY2 - this.lastY1)
+        const d1 = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+        if (d0 > 10) {
+          const s = Math.min(Math.max(this.scale * (d1 / d0), 1), 3)
+          const cx = (pts[0].x + pts[1].x) / 2
+          const cy = (pts[0].y + pts[1].y) / 2
+          const ratio = s / this.scale
+          this.imgX = cx - (cx - this.imgX) * ratio
+          this.imgY = cy - (cy - this.imgY) * ratio
+          this.scale = s
+          this.lastX1 = pts[0].x
+          this.lastY1 = pts[0].y
+          this.lastX2 = pts[1].x
+          this.lastY2 = pts[1].y
+        }
+      } else if (!this.isPinch && pts.length === 1) {
+        this.imgX += pts[0].x - this.lastX1
+        this.imgY += pts[0].y - this.lastY1
+        this.lastX1 = pts[0].x
+        this.lastY1 = pts[0].y
+      }
+    },
+
+    onTouchEnd() {
+      this.touching = false
+      this.isPinch = false
     },
 
     onCancel() {
@@ -196,35 +199,22 @@ export default {
       uni.showLoading({ title: '裁剪中...', mask: true })
 
       const ctx = uni.createCanvasContext('cropCanvas', this)
+      const s = this.scale
+      const cs = this.canvasSize
+      const sx = (this.cropX - this.imgX) / s
+      const sy = (this.cropY - this.imgY) / s
+      const sr = this.cropSize / s
 
-      // 计算裁剪区域在图片上的对应位置
-      const ratio = this.scale
-      // 图片相对于裁剪框左上角的偏移
-      const imgOffsetX = this.lastMoveX + this.cropLeft
-      const imgOffsetY = this.lastMoveY + this.cropTop
-
-      // 绘制裁剪后的图片到画布
-      ctx.clearRect(0, 0, this.canvasSize, this.canvasSize)
-      ctx.drawImage(
-        this.src,
-        0, 0, // 源图起始（整张图）
-        // 目标位置：将图片绘制到画布上，偏移使得裁剪区域正好在画布中
-        -imgOffsetX / ratio,
-        -imgOffsetY / ratio,
-        this.imgW / ratio,
-        this.imgH / ratio
-      )
+      ctx.clearRect(0, 0, cs, cs)
+      ctx.drawImage(this.src, sx, sy, sr, sr, 0, 0, cs, cs)
 
       ctx.draw(false, () => {
         setTimeout(() => {
           uni.canvasToTempFilePath({
             canvasId: 'cropCanvas',
-            x: 0,
-            y: 0,
-            width: this.canvasSize,
-            height: this.canvasSize,
-            destWidth: this.canvasSize,
-            destHeight: this.canvasSize,
+            x: 0, y: 0,
+            width: cs, height: cs,
+            destWidth: cs, destHeight: cs,
             success: (res) => {
               uni.hideLoading()
               this.$emit('crop', res.tempFilePath)
@@ -232,7 +222,6 @@ export default {
             fail: (err) => {
               uni.hideLoading()
               console.error('裁剪失败:', err)
-              // 降级：返回原图
               this.$emit('crop', this.src)
             }
           }, this)
@@ -246,125 +235,74 @@ export default {
 <style scoped>
 .cropper-modal {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: #000000;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: #000;
   z-index: 9999;
   display: flex;
   flex-direction: column;
 }
 
 .cropper-header {
-  padding: 32rpx 0 16rpx;
+  padding: 40rpx 0 20rpx;
   text-align: center;
   flex-shrink: 0;
 }
 
 .cropper-hint {
   font-size: 26rpx;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255,255,255,0.6);
 }
 
-/* 裁剪区域 */
 .cropper-body {
   flex: 1;
   position: relative;
   overflow: hidden;
 }
 
-.move-area {
-  width: 100%;
-  height: 100%;
-  background-color: #000000;
-}
-
-.move-view {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.source-img {
+/* 图片 */
+.drag-img {
+  position: absolute;
   display: block;
 }
 
-/* 遮罩层 */
-.mask-layer {
+/* 裁剪框 + box-shadow 遮罩 */
+.crop-frame {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  border: 1px solid rgba(255,255,255,0.8);
+  box-sizing: border-box;
+  box-shadow: 0 0 0 2000rpx rgba(0,0,0,0.55);
+  z-index: 10;
   pointer-events: none;
 }
 
-.mask-top {
-  width: 100%;
-  background-color: rgba(0, 0, 0, 0.55);
-}
-
-.mask-bottom {
-  width: 100%;
-  background-color: rgba(0, 0, 0, 0.55);
-}
-
-.mask-left {
-  position: absolute;
-  left: 0;
-  background-color: rgba(0, 0, 0, 0.55);
-}
-
-.mask-right {
-  position: absolute;
-  right: 0;
-  background-color: rgba(0, 0, 0, 0.55);
-}
-
-/* 裁剪框 */
-.crop-frame {
-  position: absolute;
-  border: 2rpx solid rgba(255, 255, 255, 0.8);
-  box-sizing: border-box;
-}
-
-/* 四角指示器 */
 .crop-corner {
   position: absolute;
   width: 40rpx;
   height: 40rpx;
-  border-color: #FFFFFF;
-  border-style: solid;
-  border-width: 0;
 }
 
-.crop-corner-tl {
-  top: -2rpx;
-  left: -2rpx;
-  border-top-width: 6rpx;
-  border-left-width: 6rpx;
+.corner-tl {
+  top: -1px; left: -1px;
+  border-top: 6rpx solid #fff;
+  border-left: 6rpx solid #fff;
 }
 
-.crop-corner-tr {
-  top: -2rpx;
-  right: -2rpx;
-  border-top-width: 6rpx;
-  border-right-width: 6rpx;
+.corner-tr {
+  top: -1px; right: -1px;
+  border-top: 6rpx solid #fff;
+  border-right: 6rpx solid #fff;
 }
 
-.crop-corner-bl {
-  bottom: -2rpx;
-  left: -2rpx;
-  border-bottom-width: 6rpx;
-  border-left-width: 6rpx;
+.corner-bl {
+  bottom: -1px; left: -1px;
+  border-bottom: 6rpx solid #fff;
+  border-left: 6rpx solid #fff;
 }
 
-.crop-corner-br {
-  bottom: -2rpx;
-  right: -2rpx;
-  border-bottom-width: 6rpx;
-  border-right-width: 6rpx;
+.corner-br {
+  bottom: -1px; right: -1px;
+  border-bottom: 6rpx solid #fff;
+  border-right: 6rpx solid #fff;
 }
 
 /* 底部操作栏 */
@@ -386,11 +324,11 @@ export default {
 }
 
 .cropper-btn.cancel {
-  background-color: rgba(255, 255, 255, 0.15);
+  background-color: rgba(255,255,255,0.15);
 }
 
 .cropper-btn.cancel text {
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255,255,255,0.8);
   font-size: 30rpx;
 }
 
@@ -399,16 +337,14 @@ export default {
 }
 
 .cropper-btn.confirm text {
-  color: #FFFFFF;
+  color: #fff;
   font-size: 30rpx;
   font-weight: 600;
 }
 
-/* 隐藏画布 */
 .export-canvas {
   position: fixed;
   left: -2000px;
   top: -2000px;
-  z-index: -1;
 }
 </style>

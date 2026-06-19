@@ -88,7 +88,8 @@
           <text class="card-title">资产品类占比</text>
         </view>
         <view class="chart-wrapper" v-if="categoryData.length > 0">
-          <canvas canvas-id="pieChart" id="pieChart" class="pie-chart" />
+          <canvas canvas-id="pieChart" id="pieChart" class="pie-chart offscreen" />
+          <image v-if="pieChartImg" class="pie-chart-img" :src="pieChartImg" mode="aspectFit" />
           <view class="legend-list">
             <view class="legend-item" v-for="(item, index) in categoryData" :key="index">
               <view class="legend-dot" :style="{ backgroundColor: chartColors[index % chartColors.length] }"></view>
@@ -100,26 +101,6 @@
         </view>
         <view class="empty-chart" v-else>
           <text class="empty-text">暂无分类数据</text>
-        </view>
-      </view>
-
-      <!-- 月度新增趋势 -->
-      <view class="stats-card">
-        <view class="card-header">
-          <text class="card-title">月度新增趋势</text>
-          <text class="card-subtitle">近6个月</text>
-        </view>
-        <view class="chart-wrapper" v-if="monthlyData.length > 0">
-          <canvas canvas-id="lineChart" id="lineChart" class="line-chart" />
-          <view class="monthly-list">
-            <view class="monthly-item" v-for="(item, index) in monthlyData" :key="index">
-              <text class="monthly-label">{{ item.month }}</text>
-              <text class="monthly-value">{{ item.count }}件</text>
-            </view>
-          </view>
-        </view>
-        <view class="empty-chart" v-else>
-          <text class="empty-text">暂无月度数据</text>
         </view>
       </view>
 
@@ -161,6 +142,7 @@
 <script>
 import { GOODS_STATUS, calcDailyCost, calcUseDays, formatUseDays } from '@/utils/common.js'
 import { getStatusBarHeight } from '@/utils/system.js'
+import { get } from '@/utils/request.js'
 
 export default {
   data() {
@@ -177,7 +159,7 @@ export default {
       idleRatio: 0,
       inUseCount: 0,
       categoryData: [],
-      monthlyData: [],
+      pieChartImg: '',
       // 日均成本数据
       avgDailyCost: '¥0.00',
       totalUseDays: 0,
@@ -192,15 +174,24 @@ export default {
   },
   methods: {
 
-    loadData() {
+    async loadData() {
+      const token = uni.getStorageSync('hw_token')
+      if (!token) return
       try {
-        this.goodsList = uni.getStorageSync('hw_goods') || []
+        // 获取所有物品（用于统计分析）
+        const data = await get('/api/goods/list', { page: 1, pageSize: 9999 })
+        this.goodsList = (data.list || []).map(item => ({
+          ...item,
+          price: Number(item.price) || 0,
+          categoryId: item.category_id,
+          categoryName: item.category_name,
+          buyTime: item.buy_time,
+          createTime: item.create_time
+        }))
         this.calcOverview()
         this.calcDailyCostData()
         this.calcCategoryData()
-        this.calcMonthlyData()
         this.drawPieChart()
-        this.drawLineChart()
       } catch (e) {
         console.error('读取数据失败:', e)
       }
@@ -281,33 +272,6 @@ export default {
       }))
     },
 
-    // 计算月度数据
-    calcMonthlyData() {
-      const months = []
-      const now = new Date()
-
-      for (let i = 5; i >= 0; i--) {
-        const date = new Date(now.getFullYear(), now.getMonth() - i, 1)
-        const year = date.getFullYear()
-        const month = date.getMonth()
-        const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`
-
-        const count = this.goodsList.filter(item => {
-          if (!item.createTime) return false
-          const itemDate = new Date(item.createTime)
-          return itemDate.getFullYear() === year && itemDate.getMonth() === month
-        }).length
-
-        months.push({
-          month: `${month + 1}月`,
-          monthStr,
-          count
-        })
-      }
-
-      this.monthlyData = months
-    },
-
     // 获取状态数量
     getStatusCount(status) {
       return this.goodsList.filter(item => item.status == status).length
@@ -350,79 +314,20 @@ export default {
       ctx.setFillStyle('#FFFFFF')
       ctx.fill()
 
-      ctx.draw()
+      ctx.draw(false, () => {
+        setTimeout(() => {
+          uni.canvasToTempFilePath({
+            canvasId: 'pieChart',
+            x: 0, y: 0,
+            width: 300, height: 300,
+            destWidth: 600, destHeight: 600,
+            success: (res) => { this.pieChartImg = res.tempFilePath },
+            fail: () => {}
+          }, this)
+        }, 200)
+      })
     },
 
-    // 绘制折线图
-    drawLineChart() {
-      if (this.monthlyData.length === 0) return
-
-      const ctx = uni.createCanvasContext('lineChart', this)
-      const width = 600
-      const height = 300
-      const padding = { top: 40, right: 20, bottom: 60, left: 60 }
-      const chartWidth = width - padding.left - padding.right
-      const chartHeight = height - padding.top - padding.bottom
-
-      const maxCount = Math.max(...this.monthlyData.map(d => d.count), 1)
-      const stepX = chartWidth / (this.monthlyData.length - 1 || 1)
-
-      // 绘制网格线
-      ctx.setStrokeStyle('#F2F2F7')
-      ctx.setLineWidth(1)
-      for (let i = 0; i <= 4; i++) {
-        const y = padding.top + (chartHeight / 4) * i
-        ctx.beginPath()
-        ctx.moveTo(padding.left, y)
-        ctx.lineTo(width - padding.right, y)
-        ctx.stroke()
-      }
-
-      // 绘制折线
-      ctx.beginPath()
-      ctx.setStrokeStyle('#007AFF')
-      ctx.setLineWidth(3)
-      ctx.setLineJoin('round')
-
-      this.monthlyData.forEach((item, index) => {
-        const x = padding.left + index * stepX
-        const y = padding.top + chartHeight - (item.count / maxCount) * chartHeight
-
-        if (index === 0) {
-          ctx.moveTo(x, y)
-        } else {
-          ctx.lineTo(x, y)
-        }
-      })
-      ctx.stroke()
-
-      // 绘制数据点
-      this.monthlyData.forEach((item, index) => {
-        const x = padding.left + index * stepX
-        const y = padding.top + chartHeight - (item.count / maxCount) * chartHeight
-
-        ctx.beginPath()
-        ctx.arc(x, y, 6, 0, 2 * Math.PI)
-        ctx.setFillStyle('#007AFF')
-        ctx.fill()
-
-        ctx.beginPath()
-        ctx.arc(x, y, 3, 0, 2 * Math.PI)
-        ctx.setFillStyle('#FFFFFF')
-        ctx.fill()
-      })
-
-      // 绘制X轴标签
-      ctx.setFillStyle('#8E8E93')
-      ctx.setFontSize(20)
-      ctx.setTextAlign('center')
-      this.monthlyData.forEach((item, index) => {
-        const x = padding.left + index * stepX
-        ctx.fillText(item.month, x, height - 10)
-      })
-
-      ctx.draw()
-    }
   }
 }
 </script>
@@ -436,8 +341,10 @@ export default {
 
 /* 导航栏 */
 .nav-bar {
-  background-color: #FFFFFF;
-  border-bottom: 1rpx solid #E5E5EA;
+  background-color: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -564,7 +471,6 @@ export default {
   height: 100%;
   background-color: #FF9500;
   border-radius: 999rpx;
-  transition: width 0.3s ease;
 }
 
 .idle-bar-labels {
@@ -587,11 +493,16 @@ export default {
 .pie-chart {
   width: 300px;
   height: 300px;
-  margin-bottom: 24rpx;
 }
 
-.line-chart {
-  width: 100%;
+.offscreen {
+  position: fixed;
+  left: -2000px;
+  top: -2000px;
+}
+
+.pie-chart-img {
+  width: 300px;
   height: 300px;
   margin-bottom: 24rpx;
 }
@@ -637,37 +548,6 @@ export default {
   color: #8E8E93;
   width: 80rpx;
   text-align: right;
-}
-
-/* 月度列表 */
-.monthly-list {
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16rpx;
-}
-
-.monthly-item {
-  flex: 1;
-  min-width: 140rpx;
-  background-color: #F2F2F7;
-  border-radius: 12rpx;
-  padding: 16rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.monthly-label {
-  font-size: 22rpx;
-  color: #8E8E93;
-  margin-bottom: 8rpx;
-}
-
-.monthly-value {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #1C1C1E;
 }
 
 /* 状态分布 */
@@ -716,7 +596,6 @@ export default {
 .status-bar-fill {
   height: 100%;
   border-radius: 999rpx;
-  transition: width 0.3s ease;
 }
 
 /* 空图表 */

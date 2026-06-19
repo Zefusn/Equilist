@@ -134,6 +134,7 @@
 <script>
 import { GOODS_STATUS, formatDailyCost, calcUseDays } from '@/utils/common.js'
 import { getStatusBarHeight } from '@/utils/system.js'
+import { get, BASE_URL } from '@/utils/request.js'
 
 export default {
   data() {
@@ -175,99 +176,86 @@ export default {
       this.loadGoods()
     },
 
-    loadCategories() {
+    async loadCategories() {
       try {
-        this.categoryList = uni.getStorageSync('hw_categories') || []
+        this.categoryList = await get('/api/categories')
       } catch (e) {
         console.error('读取分类失败:', e)
       }
     },
 
-    loadGoods() {
+    async loadGoods() {
       try {
-        this.goodsList = uni.getStorageSync('hw_goods') || []
-        this.filterGoods()
+        const params = { page: this.page, pageSize: this.pageSize }
+        if (this.keyword) params.keyword = this.keyword
+        if (this.currentCategory !== '') params.categoryId = this.currentCategory
+        if (this.currentStatus !== '') params.status = this.currentStatus
+
+        const data = await get('/api/goods/list', params)
+        const list = (data.list || []).map(item => {
+          const days = calcUseDays(item.buy_time)
+          const price = Number(item.price) || 0
+          const percent = days > 0 && price > 0 ? Math.min(Math.round((days / 365) * 100), 100) : 0
+          const dailyCostStr = formatDailyCost(item.price, item.buy_time)
+          return {
+            ...item,
+            price,
+            categoryId: item.category_id,
+            buyTime: item.buy_time,
+            createTime: item.create_time,
+            dailyCost: dailyCostStr ? dailyCostStr.replace('/天', '') : '',
+            useDays: days || 0,
+            costPercent: percent
+          }
+        })
+
+        if (this.page === 1) {
+          this.filteredList = list
+        } else {
+          this.filteredList = [...this.filteredList, ...list]
+        }
+        this.hasMore = data.list && data.list.length >= this.pageSize
       } catch (e) {
         console.error('读取物品失败:', e)
       }
     },
 
     loadMore() {
-      setTimeout(() => { this.filterGoods() }, 500)
-    },
-
-    filterGoods() {
-      let list = [...this.goodsList]
-
-      if (this.keyword) {
-        const kw = this.keyword.toLowerCase()
-        list = list.filter(item => {
-          return item.name.toLowerCase().includes(kw) ||
-                 (item.remark && item.remark.toLowerCase().includes(kw))
-        })
-      }
-
-      if (this.currentCategory !== '') {
-        list = list.filter(item => item.categoryId == this.currentCategory)
-      }
-
-      if (this.currentStatus !== '') {
-        list = list.filter(item => item.status == this.currentStatus)
-      }
-
-      list.sort((a, b) => new Date(b.createTime || 0) - new Date(a.createTime || 0))
-
-      // 添加日均成本数据
-      list = list.map(item => {
-        const days = calcUseDays(item.buyTime)
-        const price = parseFloat(item.price) || 0
-        const percent = days > 0 && price > 0 ? Math.min(Math.round((days / 365) * 100), 100) : 0
-        const dailyCostStr = formatDailyCost(item.price, item.buyTime)
-        return {
-          ...item,
-          dailyCost: dailyCostStr ? dailyCostStr.replace('/天', '') : '',
-          useDays: days || 0,
-          costPercent: percent
-        }
-      })
-
-      const start = 0
-      const end = this.page * this.pageSize
-      this.filteredList = list.slice(start, end)
-      this.hasMore = end < list.length
+      this.loadGoods()
     },
 
     onSearchInput(e) {
       this.keyword = e.detail.value
-      this.page = 1
-      this.filterGoods()
     },
 
     doSearch() {
       this.page = 1
-      this.filterGoods()
+      this.loadGoods()
     },
 
     clearSearch() {
       this.keyword = ''
       this.page = 1
-      this.filterGoods()
+      this.loadGoods()
     },
 
     filterCategory(id) {
       this.currentCategory = id
       this.page = 1
-      this.filterGoods()
+      this.loadGoods()
     },
 
     filterStatus(status) {
       this.currentStatus = status
       this.page = 1
-      this.filterGoods()
+      this.loadGoods()
     },
 
     getFirstImage(item) {
-      if (item.images && item.images.length > 0) return item.images[0]
+      if (item.images && item.images.length > 0) {
+        const img = item.images[0]
+        return img.startsWith('http') ? img : BASE_URL + img
+      }
       return '/static/default.png'
     },
 
@@ -541,7 +529,6 @@ export default {
   height: 100%;
   background-color: rgba(255, 255, 255, 0.8);
   border-radius: 999rpx;
-  transition: width 0.5s ease;
 }
 
 /* 空状态 */

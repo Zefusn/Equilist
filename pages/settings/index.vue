@@ -11,19 +11,49 @@
       <!-- 账号区域 -->
       <view class="settings-group">
         <view class="group-title">账号</view>
-        <view class="settings-item" @tap="handleLogin">
+        <!-- 未登录：点击弹出登录 -->
+        <view class="settings-item" v-if="!isLogin" @tap="showLoginModal = true">
           <view class="item-left">
-            <image
-              class="avatar"
-              :src="userInfo.avatar || '/static/default-avatar.png'"
-              mode="aspectFill"
-            />
+            <image class="avatar" src="/static/default-avatar.png" mode="aspectFill" />
             <view class="user-info">
-              <text class="nickname">{{ userInfo.nickname || '点击登录' }}</text>
-              <text class="login-status">{{ isLogin ? '已登录' : '游客模式' }}</text>
+              <text class="nickname">点击登录</text>
             </view>
           </view>
           <text class="item-arrow">›</text>
+        </view>
+        <!-- 已登录 -->
+        <view class="settings-item" v-else>
+          <view class="item-left">
+            <image class="avatar" :src="getAvatarUrl()" mode="aspectFill" />
+            <view class="user-info">
+              <text class="nickname">{{ userInfo.nickname }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 登录弹窗：头像+昵称一起获取 -->
+      <view class="modal-mask" v-if="showLoginModal" @tap="showLoginModal = false">
+        <view class="login-modal" @tap.stop>
+          <text class="login-modal-title">欢迎使用衡物</text>
+          <text class="login-modal-desc">请选择头像和设置昵称</text>
+          <button class="avatar-btn-login" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
+            <image class="avatar-login" :src="loginForm.avatar || '/static/default-avatar.png'" mode="aspectFill" />
+          </button>
+          <text class="avatar-tip">点击选择头像</text>
+          <view class="nickname-row">
+            <text class="nickname-label">昵称</text>
+            <input
+              class="nickname-input-login"
+              type="nickname"
+              v-model="loginForm.nickname"
+              placeholder="点击获取微信昵称"
+              placeholder-style="color: #C7C7CC"
+            />
+          </view>
+          <view class="login-confirm-btn" @tap="doWxLogin">
+            <text>确认登录</text>
+          </view>
         </view>
       </view>
 
@@ -31,27 +61,15 @@
       <view class="settings-group">
         <view class="group-title">数据管理</view>
         <view class="settings-item" @tap="cloudBackup">
-          <view class="item-left">
-            <image class="item-icon-img" src="/static/icon/cloud.png" mode="aspectFit" />
-            <text class="item-label">云端数据备份</text>
-          </view>
-          <view class="item-right">
-            <text class="item-hint">登录后可用</text>
-            <text class="item-arrow">›</text>
-          </view>
+          <text class="item-label">云端数据备份</text>
+          <text class="item-arrow">›</text>
         </view>
         <view class="settings-item" @tap="exportData">
-          <view class="item-left">
-            <image class="item-icon-img" src="/static/icon/export.png" mode="aspectFit" />
-            <text class="item-label">数据导出</text>
-          </view>
+          <text class="item-label">数据恢复</text>
           <text class="item-arrow">›</text>
         </view>
         <view class="settings-item" @tap="clearLocalData">
-          <view class="item-left">
-            <image class="item-icon-img" src="/static/icon/trash.png" mode="aspectFit" />
-            <text class="item-label">清空本地数据</text>
-          </view>
+          <text class="item-label">清空本地数据</text>
           <text class="item-arrow">›</text>
         </view>
       </view>
@@ -60,10 +78,7 @@
       <view class="settings-group">
         <view class="group-title">消息设置</view>
         <view class="settings-item">
-          <view class="item-left">
-            <image class="item-icon-img" src="/static/icon/bell.png" mode="aspectFit" />
-            <text class="item-label">保修到期提醒</text>
-          </view>
+          <text class="item-label">保修到期提醒</text>
           <switch
             class="item-switch"
             :checked="settings.warrantyReminder"
@@ -72,10 +87,7 @@
           />
         </view>
         <view class="settings-item">
-          <view class="item-left">
-            <image class="item-icon-img" src="/static/icon/notification.png" mode="aspectFit" />
-            <text class="item-label">资产动态通知</text>
-          </view>
+          <text class="item-label">资产动态通知</text>
           <switch
             class="item-switch"
             :checked="settings.assetNotification"
@@ -89,17 +101,11 @@
       <view class="settings-group">
         <view class="group-title">系统设置</view>
         <view class="settings-item" @tap="showAbout">
-          <view class="item-left">
-            <image class="item-icon-img" src="/static/icon/info.png" mode="aspectFit" />
-            <text class="item-label">关于我们</text>
-          </view>
+          <text class="item-label">关于我们</text>
           <text class="item-arrow">›</text>
         </view>
         <view class="settings-item">
-          <view class="item-left">
-            <image class="item-icon-img" src="/static/icon/gear.png" mode="aspectFit" />
-            <text class="item-label">当前版本</text>
-          </view>
+          <text class="item-label">当前版本</text>
           <text class="item-value">v1.0.0</text>
         </view>
       </view>
@@ -111,7 +117,6 @@
         </view>
       </view>
 
-      <!-- 底部间距 -->
       <view class="bottom-spacer"></view>
     </scroll-view>
 
@@ -135,21 +140,18 @@
 
 <script>
 import { getStatusBarHeight } from '@/utils/system.js'
+import { get, post, put, BASE_URL } from '@/utils/request.js'
 
 export default {
   data() {
     return {
       statusBarHeight: 0,
       isLogin: false,
-      userInfo: {
-        avatar: '',
-        nickname: ''
-      },
-      settings: {
-        warrantyReminder: true,
-        assetNotification: false
-      },
-      showAboutModal: false
+      userInfo: { avatar: '', nickname: '' },
+      settings: { warrantyReminder: true, assetNotification: false },
+      showAboutModal: false,
+      showLoginModal: false,
+      loginForm: { avatar: '', nickname: '' }
     }
   },
   onLoad() {
@@ -161,12 +163,16 @@ export default {
     this.loadUserInfo()
   },
   methods: {
+    getAvatarUrl() {
+      const avatar = this.userInfo.avatar
+      if (!avatar) return '/static/default-avatar.png'
+      return avatar.startsWith('http') ? avatar : BASE_URL + avatar
+    },
 
     loadUserInfo() {
       try {
         const app = getApp()
         this.isLogin = app.globalData.isLogin || false
-
         if (this.isLogin) {
           const userInfo = uni.getStorageSync('hw_user_info')
           if (userInfo) {
@@ -181,147 +187,104 @@ export default {
     loadSettings() {
       try {
         const settings = uni.getStorageSync('hw_settings')
-        if (settings) {
-          this.settings = { ...this.settings, ...settings }
-        }
-      } catch (e) {
-        console.error('读取设置失败:', e)
-      }
+        if (settings) this.settings = { ...this.settings, ...settings }
+      } catch (e) {}
     },
 
     saveSettings() {
-      try {
-        uni.setStorageSync('hw_settings', this.settings)
-      } catch (e) {
-        console.error('保存设置失败:', e)
-      }
+      uni.setStorageSync('hw_settings', this.settings)
     },
 
-    handleLogin() {
-      if (this.isLogin) {
-        // 已登录，可以查看个人信息或切换账号
+    onChooseAvatar(e) {
+      this.loginForm.avatar = e.detail.avatarUrl
+    },
+
+    async doWxLogin() {
+      if (!this.loginForm.avatar) {
+        uni.showToast({ title: '请选择头像', icon: 'none' })
         return
       }
+      if (!this.loginForm.nickname) {
+        uni.showToast({ title: '请设置昵称', icon: 'none' })
+        return
+      }
+      this.showLoginModal = false
+      uni.showLoading({ title: '登录中...', mask: true })
 
-      // 未登录，弹出登录确认
-      uni.showModal({
-        title: '登录提示',
-        content: '使用微信授权登录，数据将云端同步，多设备可用',
-        confirmText: '微信登录',
-        confirmColor: '#007AFF',
-        success: (res) => {
-          if (res.confirm) {
-            this.doWxLogin()
-          }
+      try {
+        // wx.login
+        const loginRes = await new Promise((resolve, reject) => {
+          uni.login({ provider: 'weixin', success: resolve, fail: reject })
+        })
+
+        // 后端登录
+        const data = await post('/api/auth/wx-login', { code: loginRes.code })
+        uni.setStorageSync('hw_token', data.token)
+
+        // 上传头像
+        let avatarUrl = ''
+        if (this.loginForm.avatar) {
+          const uploadRes = await new Promise((resolve, reject) => {
+            uni.uploadFile({
+              url: BASE_URL + '/api/upload/image',
+              filePath: this.loginForm.avatar,
+              name: 'file',
+              header: { 'Authorization': 'Bearer ' + data.token },
+              success: resolve,
+              fail: reject
+            })
+          })
+          const uploadData = JSON.parse(uploadRes.data)
+          if (uploadData.code === 0) avatarUrl = uploadData.data.url
         }
-      })
-    },
 
-    doWxLogin() {
-      // 模拟微信登录
-      uni.showLoading({ title: '登录中...' })
+        // 更新用户信息
+        await put('/api/auth/profile', {
+          nickname: this.loginForm.nickname.trim(),
+          avatar: avatarUrl
+        })
 
-      // 实际项目中调用 wx.login 获取 code，再调用后端接口
-      setTimeout(() => {
-        const mockUserInfo = {
-          avatar: '',
-          nickname: '微信用户'
-        }
-
-        // 保存登录态
-        uni.setStorageSync('hw_token', 'mock_token_' + Date.now())
-        uni.setStorageSync('hw_user_info', mockUserInfo)
+        // 保存本地
+        const userInfo = { id: data.userInfo.id, nickname: this.loginForm.nickname.trim(), avatar: avatarUrl }
+        uni.setStorageSync('hw_user_info', userInfo)
 
         const app = getApp()
         app.globalData.isLogin = true
-        app.globalData.userInfo = mockUserInfo
-
+        app.globalData.userInfo = userInfo
         this.isLogin = true
-        this.userInfo = mockUserInfo
+        this.userInfo = userInfo
 
         uni.hideLoading()
-        uni.showToast({
-          title: '登录成功',
-          icon: 'success'
-        })
-      }, 1500)
+        uni.showToast({ title: '登录成功', icon: 'success' })
+      } catch (e) {
+        uni.hideLoading()
+        console.error('登录失败:', e)
+        uni.showToast({ title: '登录失败', icon: 'none' })
+      }
     },
 
     cloudBackup() {
-      if (!this.isLogin) {
-        uni.showToast({
-          title: '请先登录',
-          icon: 'none'
-        })
-        return
-      }
-
-      uni.showToast({
-        title: '备份功能开发中',
-        icon: 'none'
-      })
+      uni.showToast({ title: '功能暂未开发', icon: 'none' })
     },
 
     exportData() {
-      uni.showLoading({ title: '导出中...' })
-
-      try {
-        const goodsList = uni.getStorageSync('hw_goods') || []
-        const categories = uni.getStorageSync('hw_categories') || []
-
-        const exportData = {
-          goods: goodsList,
-          categories: categories,
-          exportTime: new Date().toISOString()
-        }
-
-        // 实际项目中应该调用接口导出或生成文件
-        setTimeout(() => {
-          uni.hideLoading()
-          uni.showModal({
-            title: '导出成功',
-            content: `已导出 ${goodsList.length} 条物品数据`,
-            showCancel: false,
-            confirmText: '好的'
-          })
-        }, 1000)
-      } catch (e) {
-        uni.hideLoading()
-        uni.showToast({
-          title: '导出失败',
-          icon: 'none'
-        })
-      }
+      uni.showToast({ title: '功能暂未开发', icon: 'none' })
     },
 
     async clearLocalData() {
       const confirmed = await new Promise(resolve => {
         uni.showModal({
           title: '清空本地数据',
-          content: '此操作将清空所有本地数据，包括物品、分类等信息，且无法恢复。确认清空吗？',
+          content: '此操作将清空所有本地数据，且无法恢复。确认清空吗？',
           confirmText: '清空',
           confirmColor: '#FF3B30',
-          success: (res) => {
-            resolve(res.confirm)
-          }
+          success: (res) => { resolve(res.confirm) }
         })
       })
-
       if (confirmed) {
-        try {
-          uni.removeStorageSync('hw_goods')
-          uni.removeStorageSync('hw_categories')
-
-          uni.showToast({
-            title: '已清空',
-            icon: 'success'
-          })
-        } catch (e) {
-          uni.showToast({
-            title: '操作失败',
-            icon: 'none'
-          })
-        }
+        uni.removeStorageSync('hw_goods')
+        uni.removeStorageSync('hw_categories')
+        uni.showToast({ title: '已清空', icon: 'success' })
       }
     },
 
@@ -343,38 +306,21 @@ export default {
       const confirmed = await new Promise(resolve => {
         uni.showModal({
           title: '退出登录',
-          content: '退出后本地数据将保留，云端数据不会删除。确认退出吗？',
+          content: '确认退出吗？',
           confirmText: '退出',
           confirmColor: '#FF3B30',
-          success: (res) => {
-            resolve(res.confirm)
-          }
+          success: (res) => { resolve(res.confirm) }
         })
       })
-
       if (confirmed) {
-        try {
-          // 清除登录态
-          uni.removeStorageSync('hw_token')
-          uni.removeStorageSync('hw_user_info')
-
-          const app = getApp()
-          app.globalData.isLogin = false
-          app.globalData.userInfo = null
-
-          this.isLogin = false
-          this.userInfo = {
-            avatar: '',
-            nickname: ''
-          }
-
-          uni.showToast({
-            title: '已退出登录',
-            icon: 'success'
-          })
-        } catch (e) {
-          console.error('退出登录失败:', e)
-        }
+        uni.removeStorageSync('hw_token')
+        uni.removeStorageSync('hw_user_info')
+        const app = getApp()
+        app.globalData.isLogin = false
+        app.globalData.userInfo = null
+        this.isLogin = false
+        this.userInfo = { avatar: '', nickname: '' }
+        uni.showToast({ title: '已退出', icon: 'success' })
       }
     }
   }
@@ -388,10 +334,10 @@ export default {
   padding-bottom: 120rpx;
 }
 
-/* 导航栏 */
 .nav-bar {
-  background-color: #FFFFFF;
-  border-bottom: 1rpx solid #E5E5EA;
+  background-color: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -404,36 +350,36 @@ export default {
 
 .nav-title {
   font-size: 34rpx;
-  font-weight: 600;
+  font-weight: 500;
   color: #1C1C1E;
 }
 
-/* 设置滚动区域 */
 .settings-scroll {
   height: calc(100vh - 200rpx);
 }
 
-/* 设置分组 */
 .settings-group {
-  margin-top: 20rpx;
   background-color: #FFFFFF;
+  margin: 20rpx 24rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
 }
 
 .group-title {
-  font-size: 24rpx;
+  font-size: 22rpx;
   color: #8E8E93;
-  text-transform: uppercase;
-  padding: 24rpx 32rpx 12rpx;
+  letter-spacing: 2rpx;
+  padding: 28rpx 32rpx 12rpx;
 }
 
-/* 设置项 */
 .settings-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 24rpx 32rpx;
-  border-bottom: 1rpx solid #F2F2F7;
-  min-height: 96rpx;
+  padding: 28rpx 32rpx;
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.04);
+  min-height: 88rpx;
 }
 
 .settings-item:last-child {
@@ -450,68 +396,9 @@ export default {
   flex: 1;
 }
 
-.item-icon {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 12rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 20rpx;
-  font-size: 28rpx;
-}
-
-.item-icon.blue {
-  background-color: rgba(0, 122, 255, 0.1);
-  color: #007AFF;
-}
-
-.item-icon.green {
-  background-color: rgba(52, 199, 89, 0.1);
-  color: #34C759;
-}
-
-.item-icon.red {
-  background-color: rgba(255, 59, 48, 0.1);
-  color: #FF3B30;
-}
-
-.item-icon.orange {
-  background-color: rgba(255, 149, 0, 0.1);
-  color: #FF9500;
-}
-
-.item-icon.purple {
-  background-color: rgba(175, 82, 222, 0.1);
-  color: #AF52DE;
-}
-
-.item-icon.gray {
-  background-color: rgba(142, 142, 147, 0.1);
-  color: #8E8E93;
-}
-
-.item-icon-img {
-  width: 56rpx;
-  height: 56rpx;
-  margin-right: 20rpx;
-  flex-shrink: 0;
-}
-
 .item-label {
   font-size: 30rpx;
   color: #1C1C1E;
-}
-
-.item-right {
-  display: flex;
-  align-items: center;
-}
-
-.item-hint {
-  font-size: 26rpx;
-  color: #8E8E93;
-  margin-right: 12rpx;
 }
 
 .item-value {
@@ -520,19 +407,18 @@ export default {
 }
 
 .item-arrow {
-  font-size: 36rpx;
-  color: #C7C7CC;
-  font-weight: 300;
+  font-size: 32rpx;
+  color: #D1D1D6;
 }
 
 .item-switch {
   transform: scale(0.85);
 }
 
-/* 头像区域 */
+/* 头像 */
 .avatar {
-  width: 100rpx;
-  height: 100rpx;
+  width: 96rpx;
+  height: 96rpx;
   border-radius: 50%;
   background-color: #F2F2F7;
   margin-right: 24rpx;
@@ -545,38 +431,122 @@ export default {
 
 .nickname {
   font-size: 32rpx;
-  font-weight: 600;
+  font-weight: 500;
   color: #1C1C1E;
-  margin-bottom: 4rpx;
 }
 
-.login-status {
-  font-size: 24rpx;
+/* 登录弹窗 */
+.login-modal {
+  width: 600rpx;
+  background-color: #FFFFFF;
+  border-radius: 28rpx;
+  padding: 48rpx 40rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.login-modal-title {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: #1C1C1E;
+  margin-bottom: 8rpx;
+}
+
+.login-modal-desc {
+  font-size: 26rpx;
   color: #8E8E93;
+  margin-bottom: 48rpx;
+}
+
+.avatar-btn-login {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.avatar-btn-login::after {
+  border: none;
+}
+
+.avatar-login {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 50%;
+  background-color: #F2F2F7;
+}
+
+.avatar-tip {
+  font-size: 24rpx;
+  color: #007AFF;
+  margin-top: 12rpx;
+  margin-bottom: 40rpx;
+}
+
+.nickname-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  background-color: #F2F2F7;
+  border-radius: 16rpx;
+  padding: 0 24rpx;
+  height: 88rpx;
+  margin-bottom: 40rpx;
+}
+
+.nickname-label {
+  font-size: 28rpx;
+  color: #8E8E93;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+
+.nickname-input-login {
+  flex: 1;
+  height: 88rpx;
+  font-size: 30rpx;
+  color: #1C1C1E;
+}
+
+.login-confirm-btn {
+  width: 100%;
+  height: 88rpx;
+  background-color: #007AFF;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-confirm-btn text {
+  color: #FFFFFF;
+  font-size: 32rpx;
+  font-weight: 600;
 }
 
 /* 退出登录 */
 .logout-section {
-  margin-top: 40rpx;
+  margin-top: 48rpx;
   padding: 0 24rpx;
 }
 
 .logout-btn {
   background-color: #FFFFFF;
-  border-radius: 20rpx;
-  padding: 28rpx;
+  border-radius: 16rpx;
+  padding: 30rpx;
   text-align: center;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
+  border: 1rpx solid rgba(255, 59, 48, 0.12);
 }
 
 .logout-btn:active {
-  background-color: #F8F8FA;
+  background-color: #FFF5F5;
 }
 
 .logout-text {
   font-size: 30rpx;
   color: #FF3B30;
-  font-weight: 500;
 }
 
 /* 关于弹窗 */
@@ -586,7 +556,7 @@ export default {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: rgba(0, 0, 0, 0.45);
   z-index: 1000;
   display: flex;
   align-items: center;
@@ -596,8 +566,8 @@ export default {
 .modal-container {
   width: 600rpx;
   background-color: #FFFFFF;
-  border-radius: 24rpx;
-  padding: 48rpx 40rpx;
+  border-radius: 28rpx;
+  padding: 56rpx 40rpx 40rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -611,54 +581,53 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 24rpx;
+  margin-bottom: 28rpx;
 }
 
 .app-icon {
-  font-size: 56rpx;
-  font-weight: 700;
+  font-size: 52rpx;
+  font-weight: 600;
   color: #FFFFFF;
 }
 
 .modal-title {
   font-size: 36rpx;
-  font-weight: 700;
+  font-weight: 600;
   color: #1C1C1E;
   margin-bottom: 8rpx;
 }
 
 .modal-version {
-  font-size: 26rpx;
+  font-size: 24rpx;
   color: #8E8E93;
-  margin-bottom: 24rpx;
+  margin-bottom: 28rpx;
 }
 
 .modal-desc {
   font-size: 28rpx;
-  color: #3C3C43;
-  margin-bottom: 8rpx;
+  color: #636366;
+  margin-bottom: 6rpx;
 }
 
 .modal-btn {
   width: 100%;
   background-color: #007AFF;
-  border-radius: 999rpx;
-  padding: 24rpx;
+  border-radius: 14rpx;
+  padding: 26rpx;
   text-align: center;
-  margin-top: 32rpx;
+  margin-top: 36rpx;
 }
 
 .modal-btn:active {
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .modal-btn text {
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 500;
   color: #FFFFFF;
 }
 
-/* 底部间距 */
 .bottom-spacer {
   height: 40rpx;
 }

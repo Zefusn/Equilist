@@ -43,17 +43,14 @@
         <view class="group-title">资产信息</view>
         <view class="form-item">
           <text class="item-label">购入价格</text>
-          <view class="price-input-wrapper">
-            <text class="price-symbol">¥</text>
-            <input
-              class="item-input price-input"
-              type="digit"
-              placeholder="0.00"
-              placeholder-style="color: #C7C7CC"
-              :value="formData.price"
-              @input="formData.price = $event.detail.value"
-            />
-          </view>
+          <input
+            class="item-input"
+            type="digit"
+            placeholder="请输入价格"
+            placeholder-style="color: #C7C7CC"
+            :value="formData.price"
+            @input="formData.price = $event.detail.value"
+          />
         </view>
         <!-- 购入时间 - 用picker直接包裹 -->
         <picker mode="date" :value="formData.buyTime || ''" @change="onBuyTimeChange">
@@ -141,14 +138,6 @@
       </view>
     </view>
 
-    <!-- 图片裁剪弹窗 -->
-    <image-cropper
-      :src="cropSrc"
-      :visible="showCropper"
-      @crop="onCropConfirm"
-      @cancel="onCropCancel"
-    />
-
     <!-- 分类选择弹窗 -->
     <view class="picker-mask" v-if="showCategory" @tap="showCategory = false">
       <view class="picker-container" @tap.stop>
@@ -207,10 +196,9 @@
 <script>
 import { GOODS_STATUS } from '@/utils/common.js'
 import { getStatusBarHeight } from '@/utils/system.js'
-import ImageCropper from '@/components/image-cropper/image-cropper.vue'
+import { get, post, put, BASE_URL } from '@/utils/request.js'
 
 export default {
-  components: { ImageCropper },
   data() {
     return {
       statusBarHeight: 0,
@@ -232,10 +220,7 @@ export default {
       showCategory: false,
       showStatus: false,
       tempCategory: '',
-      tempStatus: '',
-      showCropper: false,
-      cropSrc: '',
-      tempCropFiles: []
+      tempStatus: ''
     }
   },
   onLoad(options) {
@@ -249,30 +234,36 @@ export default {
     }
   },
   methods: {
-    loadCategories() {
+    async loadCategories() {
       try {
-        this.categoryList = uni.getStorageSync('hw_categories') || []
+        this.categoryList = await get('/api/categories')
       } catch (e) {
         console.error('读取分类失败:', e)
       }
     },
 
-    loadGoodsDetail(id) {
+    async loadGoodsDetail(id) {
       try {
-        const goodsList = uni.getStorageSync('hw_goods') || []
-        const goods = goodsList.find(item => item.id === id)
-        if (goods) {
-          this.formData = {
-            name: goods.name || '',
-            categoryId: goods.categoryId || '',
-            categoryName: goods.categoryName || '',
-            price: goods.price ? String(goods.price) : '',
-            buyTime: goods.buyTime || '',
-            status: goods.status || '',
-            warrantyEnd: goods.warrantyEnd || '',
-            images: goods.images || [],
-            remark: goods.remark || ''
-          }
+        const goods = await get('/api/goods/' + id)
+        // 处理图片URL，相对路径拼接BASE_URL
+        const images = (goods.images || []).map(img =>
+          img.startsWith('http') ? img : BASE_URL + img
+        )
+        // 日期只取年月日部分
+        const formatDate = (dateStr) => {
+          if (!dateStr) return ''
+          return dateStr.substring(0, 10)
+        }
+        this.formData = {
+          name: goods.name || '',
+          categoryId: goods.category_id || '',
+          categoryName: goods.category_name || '',
+          price: goods.price ? String(goods.price) : '',
+          buyTime: formatDate(goods.buy_time),
+          status: String(goods.status || ''),
+          warrantyEnd: formatDate(goods.warranty_end),
+          images: images,
+          remark: goods.remark || ''
         }
       } catch (e) {
         console.error('读取物品详情失败:', e)
@@ -306,20 +297,19 @@ export default {
         title: '新增分类',
         editable: true,
         placeholderText: '请输入分类名称',
-        success: (res) => {
+        success: async (res) => {
           if (res.confirm && res.content) {
             const name = res.content.trim()
             if (name) {
-              const newCategory = {
-                id: 'cat_' + Date.now(),
-                name: name,
-                createTime: new Date().toISOString()
+              try {
+                const newCategory = await post('/api/categories', { name })
+                this.categoryList.push(newCategory)
+                this.formData.categoryId = newCategory.id
+                this.formData.categoryName = newCategory.name
+                this.showCategory = false
+              } catch (e) {
+                console.error('新增分类失败:', e)
               }
-              this.categoryList.push(newCategory)
-              uni.setStorageSync('hw_categories', this.categoryList)
-              this.formData.categoryId = newCategory.id
-              this.formData.categoryName = newCategory.name
-              this.showCategory = false
             }
           }
         }
@@ -342,39 +332,20 @@ export default {
         count: count,
         sizeType: ['compressed'],
         sourceType: ['album', 'camera'],
+        crop: { width: 800, height: 800 },
         success: (res) => {
-          const validFiles = res.tempFiles.filter(file => {
-            if (file.size > 5 * 1024 * 1024) {
-              uni.showToast({ title: '图片不能超过5MB', icon: 'none' })
-              return false
-            }
-            return true
-          })
-          if (validFiles.length > 0) {
-            this.tempCropFiles = validFiles.map(file => file.path)
-            this.cropSrc = this.tempCropFiles[0]
-            this.showCropper = true
-          }
+          const newImages = res.tempFiles
+            .filter(file => {
+              if (file.size > 5 * 1024 * 1024) {
+                uni.showToast({ title: '图片不能超过5MB', icon: 'none' })
+                return false
+              }
+              return true
+            })
+            .map(file => file.path)
+          this.formData.images = [...this.formData.images, ...newImages].slice(0, 9)
         }
       })
-    },
-
-    onCropConfirm(croppedPath) {
-      this.formData.images = [...this.formData.images, croppedPath].slice(0, 9)
-      this.showCropper = false
-      // 如果还有待裁剪的图片，继续裁剪下一张
-      this.tempCropFiles.shift()
-      if (this.tempCropFiles.length > 0 && this.formData.images.length < 9) {
-        setTimeout(() => {
-          this.cropSrc = this.tempCropFiles[0]
-          this.showCropper = true
-        }, 300)
-      }
-    },
-
-    onCropCancel() {
-      this.showCropper = false
-      this.tempCropFiles = []
     },
 
     previewImage(index) {
@@ -412,51 +383,73 @@ export default {
       return true
     },
 
-    submitForm() {
+    async submitForm() {
       if (!this.validateForm()) return
 
       uni.showLoading({ title: '保存中...', mask: true })
 
       try {
-        let goodsList = uni.getStorageSync('hw_goods') || []
+        // 上传本地图片（非 http 开头的都是本地文件）
+        const uploadedImages = []
+        for (const img of this.formData.images) {
+          if (img.startsWith('http')) {
+            // 已有完整URL，去掉BASE_URL前缀只保留相对路径
+            const relativePath = img.replace(BASE_URL, '')
+            uploadedImages.push(relativePath)
+          } else if (img.startsWith('/uploads')) {
+            // 已是相对路径，直接使用
+            uploadedImages.push(img)
+          } else {
+            // 本地文件，上传到服务器
+            const uploadRes = await new Promise((resolve, reject) => {
+              uni.uploadFile({
+                url: BASE_URL + '/api/upload/image',
+                filePath: img,
+                name: 'file',
+                header: {
+                  'Authorization': 'Bearer ' + uni.getStorageSync('hw_token')
+                },
+                success: (res) => {
+                  const data = JSON.parse(res.data)
+                  if (data.code === 0) {
+                    resolve(data.data.url)
+                  } else {
+                    reject(new Error(data.msg))
+                  }
+                },
+                fail: reject
+              })
+            })
+            uploadedImages.push(uploadRes)
+          }
+        }
 
         const goodsData = {
-          id: this.isEdit ? this.editId : 'goods_' + Date.now(),
           name: this.formData.name.trim(),
-          categoryId: this.formData.categoryId,
-          categoryName: this.formData.categoryName,
+          categoryId: this.formData.categoryId || null,
+          categoryName: this.formData.categoryName || null,
           price: this.formData.price ? parseFloat(this.formData.price) : null,
           buyTime: this.formData.buyTime || null,
-          status: parseInt(this.formData.status),
+          status: parseInt(this.formData.status) || 1,
           warrantyEnd: this.formData.warrantyEnd || null,
-          images: this.formData.images,
-          remark: this.formData.remark || '',
-          createTime: this.isEdit ? undefined : new Date().toISOString(),
-          updateTime: new Date().toISOString()
+          images: uploadedImages,
+          remark: this.formData.remark || ''
         }
 
         if (this.isEdit) {
-          const index = goodsList.findIndex(item => item.id === this.editId)
-          if (index > -1) {
-            goodsData.createTime = goodsList[index].createTime
-            goodsList[index] = { ...goodsList[index], ...goodsData }
-          }
+          await put('/api/goods/' + this.editId, goodsData)
         } else {
-          goodsList.push(goodsData)
+          await post('/api/goods', goodsData)
         }
 
-        uni.setStorageSync('hw_goods', goodsList)
-
+        uni.hideLoading()
+        uni.showToast({
+          title: this.isEdit ? '修改成功' : '添加成功',
+          icon: 'success'
+        })
         setTimeout(() => {
-          uni.hideLoading()
-          uni.showToast({
-            title: this.isEdit ? '修改成功' : '添加成功',
-            icon: 'success'
-          })
-          setTimeout(() => {
-            uni.navigateBack()
-          }, 1500)
-        }, 500)
+          uni.navigateBack()
+        }, 1500)
       } catch (e) {
         uni.hideLoading()
         console.error('保存失败:', e)
@@ -480,8 +473,10 @@ export default {
 
 /* 导航栏 */
 .nav-bar {
-  background-color: #FFFFFF;
-  border-bottom: 1rpx solid #E5E5EA;
+  background-color: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
   position: fixed;
   top: 0;
   left: 0;
@@ -527,17 +522,21 @@ export default {
   padding-bottom: 180rpx;
 }
 
-/* 表单分组 */
+/* 表单分组 - 卡片样式 */
 .form-group {
-  margin-top: 20rpx;
   background-color: #FFFFFF;
+  margin: 20rpx 24rpx;
+  border-radius: 20rpx;
+  padding: 8rpx 0;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.05);
 }
 
 .group-title {
   font-size: 24rpx;
   color: #8E8E93;
   text-transform: uppercase;
-  padding: 24rpx 32rpx 12rpx;
+  padding: 24rpx 32rpx 8rpx;
+  font-weight: 500;
 }
 
 /* 表单项 */
@@ -564,8 +563,8 @@ export default {
 }
 
 .item-label {
-  font-size: 30rpx;
-  color: #1C1C1E;
+  font-size: 28rpx;
+  color: #8E8E93;
   flex-shrink: 0;
   margin-right: 24rpx;
 }
@@ -575,6 +574,7 @@ export default {
   text-align: right;
   font-size: 30rpx;
   color: #1C1C1E;
+  font-weight: 500;
   height: 48rpx;
 }
 
@@ -588,6 +588,7 @@ export default {
 .item-value text {
   font-size: 30rpx;
   color: #1C1C1E;
+  font-weight: 500;
 }
 
 .placeholder {
@@ -599,24 +600,6 @@ export default {
   color: #C7C7CC;
   margin-left: 12rpx;
   font-weight: 300;
-}
-
-/* 价格输入 */
-.price-input-wrapper {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  justify-content: flex-end;
-}
-
-.price-symbol {
-  font-size: 30rpx;
-  color: #1C1C1E;
-  margin-right: 8rpx;
-}
-
-.price-input {
-  text-align: right;
 }
 
 /* 状态标签 */
@@ -645,7 +628,7 @@ export default {
 .preview-img {
   width: 200rpx;
   height: 200rpx;
-  border-radius: 16rpx;
+  border-radius: 20rpx;
   background-color: #F2F2F7;
 }
 

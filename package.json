@@ -7,6 +7,7 @@
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:mp-weixin": "uni build -p mp-weixin"
   },
-  "dependencies": {},
-  "devDependencies": {}
+  "dependencies": {
+    "sharp": "^0.35.1"
+  }
 }

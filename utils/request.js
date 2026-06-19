@@ -3,7 +3,7 @@
  * 包含：请求拦截、签名、加密、错误处理
  */
 
-const BASE_URL = 'https://api.example.com' // 替换为实际服务器地址
+const BASE_URL = 'https://www.w.luckymax.cn' // 服务器地址
 
 // 请求拦截器
 const requestInterceptor = (config) => {
@@ -54,32 +54,31 @@ const request = (options) => {
     uni.request({
       ...interceptedConfig,
       success: (res) => {
-        if (res.statusCode === 200) {
-          const data = res.data
-          if (data.code === 0) {
-            resolve(data.data)
-          } else if (data.code === 401) {
-            // token失效，清除登录态
-            uni.removeStorageSync('hw_token')
-            uni.removeStorageSync('hw_user_info')
-            uni.showToast({
-              title: '登录已过期，请重新登录',
-              icon: 'none'
-            })
-            reject(new Error('登录已过期'))
-          } else {
-            uni.showToast({
-              title: data.msg || '请求失败',
-              icon: 'none'
-            })
-            reject(new Error(data.msg))
-          }
-        } else {
+        const data = res.data
+        // 优先检查业务状态码
+        if (data && data.code === 0) {
+          resolve(data.data)
+        } else if (data && data.code === 401) {
+          // token失效，清除登录态
+          uni.removeStorageSync('hw_token')
+          uni.removeStorageSync('hw_user_info')
           uni.showToast({
-            title: '网络异常',
+            title: '登录已过期，请重新登录',
             icon: 'none'
           })
-          reject(new Error('网络异常'))
+          reject(new Error('登录已过期'))
+        } else if (data && data.msg) {
+          uni.showToast({
+            title: data.msg,
+            icon: 'none'
+          })
+          reject(new Error(data.msg))
+        } else {
+          uni.showToast({
+            title: '请求失败(' + res.statusCode + ')',
+            icon: 'none'
+          })
+          reject(new Error('请求失败'))
         }
       },
       fail: (err) => {
@@ -112,6 +111,8 @@ export const put = (url, data) => {
 export const del = (url, data) => {
   return request({ url, method: 'DELETE', data })
 }
+
+export { BASE_URL }
 
 export default {
   get,

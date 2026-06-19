@@ -77,10 +77,10 @@
       <!-- 时效信息 -->
       <view class="info-card">
         <view class="card-title">时效信息</view>
-        <view class="info-row">
+        <view class="info-row" v-if="goods.warrantyEnd">
           <text class="info-label">保修到期</text>
           <text class="info-value" :class="{ 'warning': isWarrantyExpiring }">
-            {{ goods.warrantyEnd || '-' }}
+            {{ goods.warrantyEnd }}
           </text>
         </view>
         <view class="info-row" v-if="goods.warrantyEnd">
@@ -119,12 +119,10 @@
     <!-- 底部操作栏 -->
     <view class="action-bar">
       <view class="action-btn edit-btn" @tap="editGoods">
-        <text class="action-icon">✎</text>
-        <text class="action-text">编辑</text>
+        <text>编辑</text>
       </view>
       <view class="action-btn delete-btn" @tap="deleteGoods">
-        <text class="action-icon">🗑</text>
-        <text class="action-text">删除</text>
+        <text>删除</text>
       </view>
     </view>
   </view>
@@ -133,6 +131,7 @@
 <script>
 import { GOODS_STATUS, formatDate, formatDailyCost, formatUseDays } from '@/utils/common.js'
 import { getStatusBarHeight } from '@/utils/system.js'
+import { get, del, BASE_URL } from '@/utils/request.js'
 
 export default {
   data() {
@@ -193,21 +192,36 @@ export default {
     }
   },
   methods: {
-    loadGoodsDetail() {
+    async loadGoodsDetail() {
       try {
-        const goodsList = uni.getStorageSync('hw_goods') || []
-        const goods = goodsList.find(item => String(item.id) === String(this.goodsId))
-        if (goods) {
-          this.goods = goods
-          this.loaded = true
-        } else {
-          this.loaded = true
-          uni.showToast({ title: '物品不存在', icon: 'none' })
-          setTimeout(() => { uni.navigateBack() }, 1500)
+        const goods = await get('/api/goods/' + this.goodsId)
+        // 处理图片URL
+        const images = (goods.images || []).map(img =>
+          img.startsWith('http') ? img : BASE_URL + img
+        )
+        // 日期只取年月日部分
+        const formatDate = (dateStr) => {
+          if (!dateStr) return ''
+          return dateStr.substring(0, 10)
         }
+        // 后端返回的是 snake_case，转成前端用的格式
+        this.goods = {
+          ...goods,
+          price: Number(goods.price) || 0,
+          images,
+          categoryId: goods.category_id,
+          categoryName: goods.category_name,
+          buyTime: formatDate(goods.buy_time),
+          warrantyEnd: formatDate(goods.warranty_end),
+          createTime: goods.create_time,
+          updateTime: goods.update_time
+        }
+        this.loaded = true
       } catch (e) {
         console.error('读取物品详情失败:', e)
         this.loaded = true
+        uni.showToast({ title: '物品不存在', icon: 'none' })
+        setTimeout(() => { uni.navigateBack() }, 1500)
       }
     },
 
@@ -245,14 +259,9 @@ export default {
       })
       if (confirmed) {
         try {
-          let goodsList = uni.getStorageSync('hw_goods') || []
-          const index = goodsList.findIndex(item => String(item.id) === String(this.goodsId))
-          if (index > -1) {
-            goodsList.splice(index, 1)
-            uni.setStorageSync('hw_goods', goodsList)
-            uni.showToast({ title: '删除成功', icon: 'success' })
-            setTimeout(() => { uni.navigateBack() }, 1500)
-          }
+          await del('/api/goods/' + this.goodsId)
+          uni.showToast({ title: '删除成功', icon: 'success' })
+          setTimeout(() => { uni.navigateBack() }, 1500)
         } catch (e) {
           console.error('删除失败:', e)
           uni.showToast({ title: '删除失败', icon: 'none' })
@@ -507,7 +516,6 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12rpx;
 }
 
 .action-btn:active {
@@ -522,9 +530,10 @@ export default {
     -4rpx -4rpx 12rpx rgba(255, 255, 255, 0.5);
 }
 
-.edit-btn .action-icon,
-.edit-btn .action-text {
+.edit-btn text {
   color: #FFFFFF;
+  font-size: 30rpx;
+  font-weight: 600;
 }
 
 .delete-btn {
@@ -535,17 +544,9 @@ export default {
     -6rpx -6rpx 16rpx rgba(255, 255, 255, 0.8);
 }
 
-.delete-btn .action-icon,
-.delete-btn .action-text {
+.delete-btn text {
   color: #FF3B30;
-}
-
-.action-icon {
-  font-size: 32rpx;
-}
-
-.action-text {
   font-size: 30rpx;
-  font-weight: 500;
+  font-weight: 600;
 }
 </style>

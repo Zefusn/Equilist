@@ -1,0 +1,32 @@
+{
+  "name": "hengwu-server",
+  "version": "1.0.0",
+  "description": "衡物 - 个人资产管理小程序后端",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js",
+    "init-db": "mysql -u root -p < init.sql"
+  },
+  "keywords": [
+    "hengwu",
+    "asset-management",
+    "wechat-miniprogram"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.18.0",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.2.0",
+    "mysql2": "^3.22.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}

@@ -84,6 +84,7 @@
 <script>
 import { GOODS_STATUS, formatDailyCost, calcUseDays } from '@/utils/common.js'
 import { getStatusBarHeight } from '@/utils/system.js'
+import { get, BASE_URL } from '@/utils/request.js'
 
 export default {
   data() {
@@ -106,59 +107,54 @@ export default {
     this.loadData()
   },
   methods: {
-    loadData() {
-      this.loadLocalData()
+    async loadData() {
+      const token = uni.getStorageSync('hw_token')
+      if (!token) return
+      await Promise.all([this.loadStats(), this.loadRecentList()])
     },
 
-    loadLocalData() {
+    async loadStats() {
       try {
-        const goodsList = uni.getStorageSync('hw_goods') || []
-        this.updateStats(goodsList)
-        this.updateRecentList(goodsList)
+        const data = await get('/api/goods/stats')
+        const totalValue = Number(data.totalValue) || 0
+        this.statsData = [
+          { label: '总资产', value: '¥' + totalValue.toFixed(2) },
+          { label: '物品总数', value: String(data.total || 0) },
+          { label: '在用物品', value: String(data.inUse || 0) },
+          { label: '闲置物品', value: String(data.idle || 0) }
+        ]
       } catch (e) {
-        console.error('读取本地数据失败:', e)
+        console.error('获取统计数据失败:', e)
       }
     },
 
-    updateStats(list) {
-      const totalAmount = list.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)
-      const totalCount = list.length
-      const inUseCount = list.filter(item => item.status === 1).length
-      const idleCount = list.filter(item => item.status === 2).length
-
-      this.statsData = [
-        { label: '总资产', value: '¥' + totalAmount.toFixed(2) },
-        { label: '物品总数', value: String(totalCount) },
-        { label: '在用物品', value: String(inUseCount) },
-        { label: '闲置物品', value: String(idleCount) }
-      ]
-    },
-
-    updateRecentList(list) {
+    async loadRecentList() {
       try {
-        const sorted = [...list].sort((a, b) => {
-          return new Date(b.createTime || 0) - new Date(a.createTime || 0)
-        })
-        this.recentList = sorted.slice(0, 10).map(item => {
-          const days = calcUseDays(item.buyTime)
+        const data = await get('/api/goods/list', { page: 1, pageSize: 10 })
+        this.recentList = (data.list || []).map(item => {
+          const days = calcUseDays(item.buy_time)
           const price = parseFloat(item.price) || 0
           const percent = days > 0 && price > 0 ? Math.min(Math.round((days / 365) * 100), 100) : 0
-          const dailyCostStr = formatDailyCost(item.price, item.buyTime)
+          const dailyCostStr = formatDailyCost(item.price, item.buy_time)
+          // 处理图片URL
+          let img = ''
+          if (item.images && item.images.length > 0) {
+            img = item.images[0].startsWith('http') ? item.images[0] : BASE_URL + item.images[0]
+          }
           return {
             id: item.id || '',
             name: item.name || '未命名',
             status: item.status || 1,
-            price: item.price || 0,
-            buyTime: item.buyTime || '',
-            img: item.images && item.images.length > 0 ? item.images[0] : '',
+            price: Number(item.price) || 0,
+            buyTime: item.buy_time || '',
+            img,
             dailyCost: dailyCostStr ? dailyCostStr.replace('/天', '') : '',
             useDays: days || 0,
             costPercent: percent
           }
         })
       } catch (e) {
-        console.error('更新最近列表失败:', e)
-        this.recentList = []
+        console.error('获取最近列表失败:', e)
       }
     },
 
@@ -433,7 +429,6 @@ export default {
   height: 100%;
   background-color: rgba(255, 255, 255, 0.8);
   border-radius: 999rpx;
-  transition: width 0.5s ease;
 }
 
 /* 空状态 */
