@@ -497,19 +497,47 @@ export default {
     },
 
     async clearLocalData() {
+      if (!this.isLogin) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        return
+      }
+
       const confirmed = await new Promise(resolve => {
         uni.showModal({
-          title: '清空本地数据',
-          content: '此操作将清空所有本地数据，且无法恢复。确认清空吗？',
+          title: '清空所有数据',
+          content: '此操作将删除服务器上所有物品和分类数据，且无法恢复（备份数据不受影响）。确认清空吗？',
           confirmText: '清空',
           confirmColor: '#FF3B30',
           success: (res) => { resolve(res.confirm) }
         })
       })
-      if (confirmed) {
-        uni.removeStorageSync('hw_goods')
-        uni.removeStorageSync('hw_categories')
+
+      if (!confirmed) return
+
+      uni.showLoading({ title: '清空中...', mask: true })
+
+      try {
+        // 获取所有物品
+        const goodsData = await get('/api/goods/list', { page: 1, pageSize: 9999 })
+        const goods = goodsData.list || []
+
+        // 删除所有物品
+        for (let item of goods) {
+          await del('/api/goods/' + item.id)
+        }
+
+        // 获取并删除所有分类
+        const categories = await get('/api/categories')
+        for (let cat of categories) {
+          await del('/api/categories/' + cat.id)
+        }
+
+        uni.hideLoading()
         uni.showToast({ title: '已清空', icon: 'success' })
+      } catch (e) {
+        uni.hideLoading()
+        console.error('清空数据失败:', e)
+        uni.showToast({ title: '清空失败', icon: 'none' })
       }
     },
 
