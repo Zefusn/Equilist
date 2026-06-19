@@ -10,23 +10,22 @@
     <scroll-view scroll-y class="settings-scroll">
       <!-- 账号区域 -->
       <view class="settings-group">
-        <view class="group-title">账号</view>
-        <!-- 未登录：点击弹出登录 -->
-        <view class="settings-item" v-if="!isLogin" @tap="showLoginModal = true">
+        <view class="settings-item account-item" v-if="!isLogin" @tap="showLoginModal = true">
           <view class="item-left">
             <image class="avatar" src="/static/default-avatar.png" mode="aspectFill" />
             <view class="user-info">
               <text class="nickname">点击登录</text>
+              <text class="login-hint">登录后可同步数据到云端</text>
             </view>
           </view>
           <text class="item-arrow">›</text>
         </view>
-        <!-- 已登录 -->
-        <view class="settings-item" v-else>
+        <view class="settings-item account-item" v-else>
           <view class="item-left">
             <image class="avatar" :src="getAvatarUrl()" mode="aspectFill" />
             <view class="user-info">
               <text class="nickname">{{ userInfo.nickname }}</text>
+              <text class="user-no" v-if="userInfo.user_no">ID: {{ userInfo.user_no }}</text>
             </view>
           </view>
         </view>
@@ -309,7 +308,7 @@ export default {
         })
 
         // 保存本地
-        const userInfo = { id: data.userInfo.id, nickname: this.loginForm.nickname.trim(), avatar: avatarUrl }
+        const userInfo = { id: data.userInfo.id, user_no: data.userInfo.user_no, nickname: this.loginForm.nickname.trim(), avatar: avatarUrl }
         uni.setStorageSync('hw_user_info', userInfo)
 
         const app = getApp()
@@ -760,24 +759,41 @@ export default {
   transform: scale(0.85);
 }
 
+/* 账号卡片 */
+.account-item {
+  padding: 36rpx 32rpx;
+}
+
 /* 头像 */
 .avatar {
-  width: 96rpx;
-  height: 96rpx;
+  width: 108rpx;
+  height: 108rpx;
   border-radius: 50%;
   background-color: #F2F2F7;
-  margin-right: 24rpx;
+  margin-right: 28rpx;
+  flex-shrink: 0;
 }
 
 .user-info {
   display: flex;
   flex-direction: column;
+  gap: 6rpx;
 }
 
 .nickname {
-  font-size: 32rpx;
-  font-weight: 500;
+  font-size: 34rpx;
+  font-weight: 600;
   color: #1C1C1E;
+}
+
+.login-hint {
+  font-size: 24rpx;
+  color: #8E8E93;
+}
+
+.user-no {
+  font-size: 24rpx;
+  color: #8E8E93;
 }
 
 /* 登录弹窗 */
