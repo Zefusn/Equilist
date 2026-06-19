@@ -76,7 +76,7 @@
           <text class="item-arrow">›</text>
         </view>
         <view class="settings-item" @tap="clearLocalData">
-          <text class="item-label">清空本地数据</text>
+          <text class="item-label">清除数据</text>
           <text class="item-arrow">›</text>
         </view>
       </view>
@@ -504,9 +504,9 @@ export default {
 
       const confirmed = await new Promise(resolve => {
         uni.showModal({
-          title: '清空所有数据',
-          content: '此操作将删除服务器上所有物品和分类数据，且无法恢复（备份数据不受影响）。确认清空吗？',
-          confirmText: '清空',
+          title: '清除数据',
+          content: '将删除所有物品和分类数据，此操作不可恢复（备份数据不受影响）。',
+          confirmText: '清除',
           confirmColor: '#FF3B30',
           success: (res) => { resolve(res.confirm) }
         })
