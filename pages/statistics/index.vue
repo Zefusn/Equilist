@@ -64,13 +64,13 @@
             <text class="cost-avg-value">{{ avgDailyCost }}</text>
           </view>
           <view class="cost-avg">
-            <text class="cost-avg-label">总使用天数</text>
-            <text class="cost-avg-value">{{ totalUseDays }}天</text>
+            <text class="cost-avg-label">闲置日均</text>
+            <text class="cost-avg-value" :class="{ 'cost-warn': idleDailyCost > 0 }">{{ idleDailyCostText }}</text>
           </view>
         </view>
         <!-- 日均成本排行 -->
         <view class="cost-rank" v-if="costRankList.length > 0">
-          <view class="rank-title">日均成本最低 TOP5</view>
+          <view class="rank-title">日均成本最高 TOP5</view>
           <view class="rank-item" v-for="(item, index) in costRankList" :key="index">
             <view class="rank-index" :class="'rank-' + (index + 1)">{{ index + 1 }}</view>
             <view class="rank-info">
@@ -162,7 +162,8 @@ export default {
       pieChartImg: '',
       // 日均成本数据
       avgDailyCost: '¥0.00',
-      totalUseDays: 0,
+      idleDailyCost: 0,
+      idleDailyCostText: '¥0.00',
       costRankList: []
     }
   },
@@ -216,23 +217,30 @@ export default {
     calcDailyCostData() {
       const itemsWithCost = this.goodsList.filter(item => item.price && item.buyTime)
 
-      // 综合日均 = 所有物品总价 / 所有物品总使用天数
-      let totalPrice = 0
-      let totalDays = 0
+      // 综合日均 = 所有物品日均成本的总和（一天的总成本）
+      let totalDailyCost = 0
+      // 闲置日均 = 闲置物品的日均成本总和（每天浪费的钱）
+      let idleDailyCost = 0
+
       itemsWithCost.forEach(item => {
-        const price = parseFloat(item.price) || 0
-        const days = calcUseDays(item.buyTime)
-        totalPrice += price
-        totalDays += days
+        const dailyCost = calcDailyCost(item.price, item.buyTime)
+        if (dailyCost !== null) {
+          totalDailyCost += dailyCost
+          // status === 2 表示闲置
+          if (item.status === 2) {
+            idleDailyCost += dailyCost
+          }
+        }
       })
 
-      this.totalUseDays = totalDays
-      if (totalDays > 0) {
-        const avg = totalPrice / totalDays
-        this.avgDailyCost = '¥' + avg.toFixed(2)
+      if (totalDailyCost > 0) {
+        this.avgDailyCost = '¥' + totalDailyCost.toFixed(2)
       } else {
         this.avgDailyCost = '-'
       }
+
+      this.idleDailyCost = idleDailyCost
+      this.idleDailyCostText = idleDailyCost > 0 ? '¥' + idleDailyCost.toFixed(2) : '-'
 
       // 日均成本排行（最低的5个，即用得最久最划算的）
       const ranked = itemsWithCost
@@ -244,7 +252,7 @@ export default {
           daysText: formatUseDays(item.buyTime)
         }))
         .filter(item => item.dailyCost !== null)
-        .sort((a, b) => a.dailyCost - b.dailyCost)
+        .sort((a, b) => b.dailyCost - a.dailyCost)
         .slice(0, 5)
 
       this.costRankList = ranked
@@ -636,6 +644,10 @@ export default {
   font-size: 36rpx;
   font-weight: 700;
   color: #007AFF;
+}
+
+.cost-warn {
+  color: #FF3B30;
 }
 
 /* 排行 */

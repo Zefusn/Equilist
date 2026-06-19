@@ -60,6 +60,10 @@
       <!-- 数据管理 -->
       <view class="settings-group">
         <view class="group-title">数据管理</view>
+        <view class="settings-item" @tap="showCategoryManager">
+          <text class="item-label">分类管理</text>
+          <text class="item-arrow">›</text>
+        </view>
         <view class="settings-item" @tap="cloudBackup">
           <text class="item-label">云端数据备份</text>
           <text class="item-arrow">›</text>
@@ -135,12 +139,42 @@
         </view>
       </view>
     </view>
+
+    <!-- 分类管理弹窗 -->
+    <view class="modal-mask" v-if="showCategoryModal" @tap="showCategoryModal = false">
+      <view class="category-modal" @tap.stop>
+        <view class="category-modal-header">
+          <text class="category-modal-title">分类管理</text>
+          <text class="category-modal-close" @tap="showCategoryModal = false">完成</text>
+        </view>
+        <scroll-view scroll-y class="category-list">
+          <view
+            class="category-item"
+            v-for="(item, index) in categoryList"
+            :key="item.id"
+          >
+            <text class="category-name">{{ item.name }}</text>
+            <view class="category-actions">
+              <text class="category-edit" @tap="editCategory(index)">编辑</text>
+              <text class="category-delete" @tap="deleteCategory(index)">删除</text>
+            </view>
+          </view>
+          <view class="category-empty" v-if="categoryList.length === 0">
+            <text class="category-empty-text">暂无分类</text>
+          </view>
+        </scroll-view>
+        <view class="category-add" @tap="addCategory">
+          <text class="category-add-icon">+</text>
+          <text class="category-add-text">添加分类</text>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
 <script>
 import { getStatusBarHeight } from '@/utils/system.js'
-import { get, post, put, BASE_URL } from '@/utils/request.js'
+import { get, post, put, del, BASE_URL } from '@/utils/request.js'
 
 export default {
   data() {
@@ -151,7 +185,9 @@ export default {
       settings: { warrantyReminder: true, assetNotification: false },
       showAboutModal: false,
       showLoginModal: false,
-      loginForm: { avatar: '', nickname: '' }
+      showCategoryModal: false,
+      loginForm: { avatar: '', nickname: '' },
+      categoryList: []
     }
   },
   onLoad() {
@@ -300,6 +336,87 @@ export default {
 
     showAbout() {
       this.showAboutModal = true
+    },
+
+    async showCategoryManager() {
+      await this.loadCategories()
+      this.showCategoryModal = true
+    },
+
+    async loadCategories() {
+      try {
+        this.categoryList = await get('/api/categories')
+      } catch (e) {
+        console.error('读取分类失败:', e)
+      }
+    },
+
+    addCategory() {
+      uni.showModal({
+        title: '添加分类',
+        editable: true,
+        placeholderText: '请输入分类名称',
+        success: async (res) => {
+          if (res.confirm && res.content) {
+            const name = res.content.trim()
+            if (name) {
+              try {
+                await post('/api/categories', { name })
+                await this.loadCategories()
+                uni.showToast({ title: '添加成功', icon: 'success' })
+              } catch (e) {
+                console.error('添加分类失败:', e)
+              }
+            }
+          }
+        }
+      })
+    },
+
+    editCategory(index) {
+      const item = this.categoryList[index]
+      uni.showModal({
+        title: '编辑分类',
+        editable: true,
+        placeholderText: '请输入分类名称',
+        content: item.name,
+        success: async (res) => {
+          if (res.confirm && res.content) {
+            const name = res.content.trim()
+            if (name) {
+              try {
+                await put('/api/categories/' + item.id, { name })
+                await this.loadCategories()
+                uni.showToast({ title: '修改成功', icon: 'success' })
+              } catch (e) {
+                console.error('修改分类失败:', e)
+              }
+            }
+          }
+        }
+      })
+    },
+
+    async deleteCategory(index) {
+      const item = this.categoryList[index]
+      const confirmed = await new Promise(resolve => {
+        uni.showModal({
+          title: '删除分类',
+          content: `确定删除"${item.name}"吗？`,
+          confirmText: '删除',
+          confirmColor: '#FF3B30',
+          success: (res) => { resolve(res.confirm) }
+        })
+      })
+      if (confirmed) {
+        try {
+          await del('/api/categories/' + item.id)
+          await this.loadCategories()
+          uni.showToast({ title: '已删除', icon: 'success' })
+        } catch (e) {
+          console.error('删除分类失败:', e)
+        }
+      }
     },
 
     async logout() {
@@ -630,5 +747,112 @@ export default {
 
 .bottom-spacer {
   height: 40rpx;
+}
+
+/* 分类管理弹窗 */
+.category-modal {
+  width: 650rpx;
+  max-height: 80vh;
+  background-color: #FFFFFF;
+  border-radius: 28rpx;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.category-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32rpx;
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.06);
+}
+
+.category-modal-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1C1C1E;
+}
+
+.category-modal-close {
+  font-size: 30rpx;
+  color: #007AFF;
+}
+
+.category-list {
+  max-height: 50vh;
+  padding: 16rpx 0;
+}
+
+.category-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28rpx 32rpx;
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.04);
+}
+
+.category-item:last-child {
+  border-bottom: none;
+}
+
+.category-item:active {
+  background-color: #F8F8FA;
+}
+
+.category-name {
+  font-size: 30rpx;
+  color: #1C1C1E;
+  flex: 1;
+}
+
+.category-actions {
+  display: flex;
+  align-items: center;
+  gap: 32rpx;
+}
+
+.category-edit {
+  font-size: 28rpx;
+  color: #007AFF;
+}
+
+.category-delete {
+  font-size: 28rpx;
+  color: #FF3B30;
+}
+
+.category-empty {
+  padding: 80rpx 32rpx;
+  text-align: center;
+}
+
+.category-empty-text {
+  font-size: 28rpx;
+  color: #8E8E93;
+}
+
+.category-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28rpx;
+  border-top: 1rpx solid rgba(0, 0, 0, 0.06);
+  background-color: #F8F8FA;
+}
+
+.category-add:active {
+  background-color: #F0F0F5;
+}
+
+.category-add-icon {
+  font-size: 36rpx;
+  color: #007AFF;
+  margin-right: 12rpx;
+}
+
+.category-add-text {
+  font-size: 30rpx;
+  color: #007AFF;
 }
 </style>

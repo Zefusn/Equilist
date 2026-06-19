@@ -157,11 +157,11 @@
             <text>{{ item.name }}</text>
             <text class="check-icon" v-if="tempCategory === item.id">✓</text>
           </view>
-          <view class="picker-item add-category" @tap="addCategory">
-            <text class="add-cat-icon">+</text>
-            <text>自定义分类</text>
-          </view>
         </scroll-view>
+        <view class="picker-footer" @tap="addCategory">
+          <text class="picker-footer-icon">+</text>
+          <text class="picker-footer-text">添加新分类</text>
+        </view>
       </view>
     </view>
 
@@ -787,17 +787,22 @@ export default {
 }
 
 .picker-body {
-  max-height: 60vh;
-  padding: 16rpx 0;
+  max-height: 50vh;
+  padding: 0;
 }
 
 .picker-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 28rpx 32rpx;
+  padding: 24rpx 32rpx;
   font-size: 30rpx;
   color: #1C1C1E;
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.04);
+}
+
+.picker-item:last-child {
+  border-bottom: none;
 }
 
 .picker-item:active {
@@ -814,17 +819,28 @@ export default {
   font-weight: 600;
 }
 
-.add-category {
-  color: #007AFF;
-  border-top: 1rpx solid #E5E5EA;
-  margin-top: 8rpx;
-  padding-top: 24rpx;
+.picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24rpx;
+  border-top: 1rpx solid rgba(0, 0, 0, 0.06);
+  background-color: #FAFAFA;
 }
 
-.add-cat-icon {
-  font-size: 36rpx;
-  margin-right: 12rpx;
-  font-weight: 300;
+.picker-footer:active {
+  background-color: #F0F0F5;
+}
+
+.picker-footer-icon {
+  font-size: 32rpx;
+  color: #007AFF;
+  margin-right: 8rpx;
+}
+
+.picker-footer-text {
+  font-size: 28rpx;
+  color: #007AFF;
 }
 
 .status-option {
