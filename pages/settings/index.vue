@@ -65,10 +65,13 @@
           <text class="item-arrow">›</text>
         </view>
         <view class="settings-item" @tap="cloudBackup">
-          <text class="item-label">云端数据备份</text>
-          <text class="item-arrow">›</text>
+          <text class="item-label">数据备份</text>
+          <view class="item-right">
+            <text class="item-hint" v-if="backupTime">{{ backupTime }}</text>
+            <text class="item-arrow">›</text>
+          </view>
         </view>
-        <view class="settings-item" @tap="exportData">
+        <view class="settings-item" @tap="cloudRestore">
           <text class="item-label">数据恢复</text>
           <text class="item-arrow">›</text>
         </view>
@@ -187,7 +190,8 @@ export default {
       showLoginModal: false,
       showCategoryModal: false,
       loginForm: { avatar: '', nickname: '' },
-      categoryList: []
+      categoryList: [],
+      backupTime: ''
     }
   },
   onLoad() {
@@ -197,6 +201,9 @@ export default {
   },
   onShow() {
     this.loadUserInfo()
+    if (this.isLogin) {
+      this.loadBackupInfo()
+    }
   },
   methods: {
     getAvatarUrl() {
@@ -227,6 +234,25 @@ export default {
         const settings = uni.getStorageSync('hw_settings')
         if (settings) this.settings = { ...this.settings, ...settings }
       } catch (e) {}
+    },
+
+    async loadBackupInfo() {
+      try {
+        const data = await get('/api/sync/info')
+        if (data.hasBackup && data.backupTime) {
+          // 格式化时间显示
+          const d = new Date(data.backupTime)
+          const month = String(d.getMonth() + 1).padStart(2, '0')
+          const day = String(d.getDate()).padStart(2, '0')
+          const hours = String(d.getHours()).padStart(2, '0')
+          const minutes = String(d.getMinutes()).padStart(2, '0')
+          this.backupTime = `${month}-${day} ${hours}:${minutes}`
+        } else {
+          this.backupTime = ''
+        }
+      } catch (e) {
+        console.error('获取备份信息失败:', e)
+      }
     },
 
     saveSettings() {
@@ -301,12 +327,173 @@ export default {
       }
     },
 
-    cloudBackup() {
-      uni.showToast({ title: '功能暂未开发', icon: 'none' })
+    // 格式化日期为 MySQL DATE 格式 (YYYY-MM-DD)
+    formatDate(dateStr) {
+      if (!dateStr) return null;
+      // 如果是 ISO 格式 (带 T 和 Z)，转换为 MySQL DATE 格式
+      if (typeof dateStr === 'string' && dateStr.includes('T')) {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return null;
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+      // 如果已经是 YYYY-MM-DD 格式，直接返回
+      if (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        return dateStr;
+      }
+      return dateStr;
     },
 
-    exportData() {
-      uni.showToast({ title: '功能暂未开发', icon: 'none' })
+    // 格式化日期为 MySQL DATETIME 格式 (YYYY-MM-DD HH:MM:SS)
+    formatDateTime(dateStr) {
+      if (!dateStr) return null;
+      // 如果是 ISO 格式 (带 T 和 Z)，转换为 MySQL DATETIME 格式
+      if (typeof dateStr === 'string' && dateStr.includes('T')) {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return null;
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const hours = String(d.getHours()).padStart(2, '0');
+        const minutes = String(d.getMinutes()).padStart(2, '0');
+        const seconds = String(d.getSeconds()).padStart(2, '0');
+        return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+      }
+      // 如果是 DATE 格式 (YYYY-MM-DD)，直接返回
+      return dateStr;
+    },
+
+    async cloudBackup() {
+      if (!this.isLogin) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        return
+      }
+
+      const confirmed = await new Promise(resolve => {
+        uni.showModal({
+          title: '数据备份',
+          content: '将当前数据备份到云端，会覆盖云端已有数据。确认备份吗？',
+          confirmText: '备份',
+          confirmColor: '#007AFF',
+          success: (res) => { resolve(res.confirm) }
+        })
+      })
+
+      if (!confirmed) return
+
+      uni.showLoading({ title: '备份中...', mask: true })
+
+      try {
+        // 获取所有物品和分类数据
+        const [goodsData, categories] = await Promise.all([
+          get('/api/goods/list', { page: 1, pageSize: 9999 }),
+          get('/api/categories')
+        ])
+
+        const goods = (goodsData.list || []).map(item => ({
+          id: item.id,
+          name: item.name,
+          categoryId: item.category_id,
+          categoryName: item.category_name,
+          price: item.price,
+          buyTime: this.formatDate(item.buy_time),
+          status: item.status,
+          warrantyEnd: this.formatDate(item.warranty_end),
+          remark: item.remark,
+          createTime: this.formatDateTime(item.create_time),
+          updateTime: this.formatDateTime(item.update_time),
+          images: item.images || []
+        }))
+
+        // 格式化分类的日期
+        const formattedCategories = (categories || []).map(cat => ({
+          ...cat,
+          createTime: this.formatDateTime(cat.create_time)
+        }))
+
+        // 调用备份接口
+        await post('/api/sync/backup', { goods, categories: formattedCategories })
+
+        uni.hideLoading()
+        uni.showToast({ title: '备份成功', icon: 'success' })
+        this.loadBackupInfo() // 刷新备份时间
+      } catch (e) {
+        uni.hideLoading()
+        console.error('备份失败:', e)
+        uni.showToast({ title: '备份失败', icon: 'none' })
+      }
+    },
+
+    async cloudRestore() {
+      if (!this.isLogin) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        return
+      }
+
+      uni.showLoading({ title: '检查备份...', mask: true })
+
+      try {
+        // 先检查是否有备份
+        const info = await get('/api/sync/info')
+        uni.hideLoading()
+
+        if (!info.hasBackup) {
+          uni.showModal({
+            title: '暂无备份',
+            content: '你还没有备份过数据，请先进行数据备份',
+            showCancel: false,
+            confirmText: '好的'
+          })
+          return
+        }
+
+        // 格式化备份时间
+        let backupTimeText = ''
+        if (info.backupTime) {
+          const d = new Date(info.backupTime)
+          const year = d.getFullYear()
+          const month = String(d.getMonth() + 1).padStart(2, '0')
+          const day = String(d.getDate()).padStart(2, '0')
+          const hours = String(d.getHours()).padStart(2, '0')
+          const minutes = String(d.getMinutes()).padStart(2, '0')
+          backupTimeText = `${year}-${month}-${day} ${hours}:${minutes}`
+        }
+
+        const confirmed = await new Promise(resolve => {
+          uni.showModal({
+            title: '数据恢复',
+            content: `将恢复到备份时间点的数据（${backupTimeText}），当前数据会被覆盖。确认恢复吗？`,
+            confirmText: '恢复',
+            confirmColor: '#FF9500',
+            success: (res) => { resolve(res.confirm) }
+          })
+        })
+
+        if (!confirmed) return
+
+        uni.showLoading({ title: '恢复中...', mask: true })
+
+        // 调用恢复接口
+        const data = await get('/api/sync/restore')
+
+        uni.hideLoading()
+
+        const goodsCount = (data.goods || []).length
+        const categoryCount = (data.categories || []).length
+
+        uni.showModal({
+          title: '恢复成功',
+          content: `已恢复 ${goodsCount} 个物品和 ${categoryCount} 个分类`,
+          showCancel: false,
+          confirmText: '好的'
+        })
+      } catch (e) {
+        uni.hideLoading()
+        console.error('恢复失败:', e)
+        uni.showToast({ title: '恢复失败: ' + (e.message || JSON.stringify(e)), icon: 'none', duration: 5000 })
+      }
     },
 
     async clearLocalData() {
@@ -518,6 +705,17 @@ export default {
 .item-label {
   font-size: 30rpx;
   color: #1C1C1E;
+}
+
+.item-hint {
+  font-size: 22rpx;
+  color: #8E8E93;
+}
+
+.item-right {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
 }
 
 .item-value {
