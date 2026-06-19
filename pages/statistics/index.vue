@@ -46,8 +46,8 @@
             <view class="idle-bar-fill" :style="{ width: idleRatio + '%' }"></view>
           </view>
           <view class="idle-bar-labels">
-            <text class="bar-label">在用 {{ inUseCount }}</text>
             <text class="bar-label">闲置 {{ idleCount }}</text>
+            <text class="bar-label">在用 {{ inUseCount }}</text>
           </view>
         </view>
       </view>
@@ -479,7 +479,7 @@ export default {
 
 .idle-bar {
   height: 16rpx;
-  background-color: #F2F2F7;
+  background-color: #34C759;
   border-radius: 999rpx;
   overflow: hidden;
   margin-bottom: 12rpx;
