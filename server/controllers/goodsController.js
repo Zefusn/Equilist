@@ -34,7 +34,7 @@ async function getGoodsList(req, res) {
     // 查询列表
     const offset = (parseInt(page) - 1) * parseInt(pageSize);
     const [goodsList] = await pool.execute(
-      `SELECT * FROM goods ${whereClause} ORDER BY create_time DESC LIMIT ? OFFSET ?`,
+      `SELECT * FROM goods ${whereClause} ORDER BY sort_order ASC, create_time DESC LIMIT ? OFFSET ?`,
       [...params, parseInt(pageSize), offset]
     );
 
@@ -296,11 +296,49 @@ async function getStats(req, res) {
   }
 }
 
+// 更新排序
+async function updateSort(req, res) {
+  try {
+    const userId = req.user.userId;
+    const { ids } = req.body;
+
+    if (!ids || !Array.isArray(ids)) {
+      return res.status(400).json({
+        code: 400,
+        msg: '参数错误',
+        data: null
+      });
+    }
+
+    // 批量更新排序
+    for (let i = 0; i < ids.length; i++) {
+      await pool.execute(
+        'UPDATE goods SET sort_order = ? WHERE id = ? AND user_id = ?',
+        [i, ids[i], userId]
+      );
+    }
+
+    res.json({
+      code: 0,
+      msg: '排序更新成功',
+      data: null
+    });
+  } catch (error) {
+    console.error('更新排序错误:', error);
+    res.status(500).json({
+      code: 500,
+      msg: '服务器内部错误',
+      data: null
+    });
+  }
+}
+
 module.exports = {
   getGoodsList,
   getGoodsDetail,
   createGoods,
   updateGoods,
   deleteGoods,
-  getStats
+  getStats,
+  updateSort
 };

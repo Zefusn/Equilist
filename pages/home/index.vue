@@ -33,10 +33,12 @@
       <view v-if="recentList.length > 0">
         <view
           class="cost-card"
-          v-for="item in recentList"
+          v-for="(item, index) in recentList"
           :key="item.id"
           @tap="goToDetail(item.id)"
+          @longpress="onLongPress(index)"
         >
+
           <!-- 顶部：图片 + 基本信息 -->
           <view class="cost-card-top">
             <image
@@ -84,7 +86,7 @@
 <script>
 import { GOODS_STATUS, formatDailyCost, calcUseDays } from '@/utils/common.js'
 import { getStatusBarHeight } from '@/utils/system.js'
-import { get, BASE_URL } from '@/utils/request.js'
+import { get, put, BASE_URL } from '@/utils/request.js'
 
 export default {
   data() {
@@ -184,6 +186,44 @@ export default {
 
     goToDetail(id) {
       uni.navigateTo({ url: '/pages/detail/index?id=' + id })
+    },
+
+    onLongPress(index) {
+      uni.showActionSheet({
+        itemList: ['置顶', '上移', '下移', '移至末尾'],
+        success: (res) => {
+          switch (res.tapIndex) {
+            case 0: // 置顶
+              this.moveItem(index, 0)
+              break
+            case 1: // 上移
+              if (index > 0) this.moveItem(index, index - 1)
+              break
+            case 2: // 下移
+              if (index < this.recentList.length - 1) this.moveItem(index, index + 1)
+              break
+            case 3: // 移至末尾
+              this.moveItem(index, this.recentList.length - 1)
+              break
+          }
+        }
+      })
+    },
+
+    moveItem(fromIndex, toIndex) {
+      const item = this.recentList.splice(fromIndex, 1)[0]
+      this.recentList.splice(toIndex, 0, item)
+      this.saveSortOrder()
+    },
+
+    async saveSortOrder() {
+      try {
+        const ids = this.recentList.map(item => item.id)
+        await put('/api/goods/sort', { ids })
+        uni.showToast({ title: '排序已保存', icon: 'success' })
+      } catch (e) {
+        console.error('保存排序失败:', e)
+      }
     }
   }
 }
@@ -279,6 +319,7 @@ export default {
 /* 最近资产区域 */
 .recent-section {
   padding: 0 24rpx;
+  height: calc(100vh - 500rpx);
 }
 
 .section-header {

@@ -70,9 +70,10 @@
       <view v-if="filteredList.length > 0">
         <view
           class="cost-card"
-          v-for="item in filteredList"
+          v-for="(item, index) in filteredList"
           :key="item.id"
           @tap="goToDetail(item.id)"
+          @longpress="onLongPress(index)"
         >
           <!-- 顶部：图片 + 基本信息 -->
           <view class="cost-card-top">
@@ -134,7 +135,7 @@
 <script>
 import { GOODS_STATUS, formatDailyCost, calcUseDays } from '@/utils/common.js'
 import { getStatusBarHeight } from '@/utils/system.js'
-import { get, BASE_URL } from '@/utils/request.js'
+import { get, put, BASE_URL } from '@/utils/request.js'
 
 export default {
   data() {
@@ -149,7 +150,7 @@ export default {
       hasMore: false,
       page: 1,
       pageSize: 20,
-      statusMap: GOODS_STATUS,
+      statusMap: GOODS_STATUS
     }
   },
   onLoad() {
@@ -281,6 +282,44 @@ export default {
 
     goToAdd() {
       uni.navigateTo({ url: '/pages/add/index' })
+    },
+
+    onLongPress(index) {
+      uni.showActionSheet({
+        itemList: ['置顶', '上移', '下移', '移至末尾'],
+        success: (res) => {
+          switch (res.tapIndex) {
+            case 0: // 置顶
+              this.moveItem(index, 0)
+              break
+            case 1: // 上移
+              if (index > 0) this.moveItem(index, index - 1)
+              break
+            case 2: // 下移
+              if (index < this.filteredList.length - 1) this.moveItem(index, index + 1)
+              break
+            case 3: // 移至末尾
+              this.moveItem(index, this.filteredList.length - 1)
+              break
+          }
+        }
+      })
+    },
+
+    moveItem(fromIndex, toIndex) {
+      const item = this.filteredList.splice(fromIndex, 1)[0]
+      this.filteredList.splice(toIndex, 0, item)
+      this.saveSortOrder()
+    },
+
+    async saveSortOrder() {
+      try {
+        const ids = this.filteredList.map(item => item.id)
+        await put('/api/goods/sort', { ids })
+        uni.showToast({ title: '排序已保存', icon: 'success' })
+      } catch (e) {
+        console.error('保存排序失败:', e)
+      }
     }
   }
 }
@@ -398,6 +437,7 @@ export default {
 /* 列表 */
 .list-wrapper {
   padding: 16rpx 24rpx;
+  height: calc(100vh - 300rpx);
 }
 
 /* 卡片 */

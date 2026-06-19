@@ -12,6 +12,9 @@ router.get('/list', goodsController.getGoodsList);
 // 获取统计数据
 router.get('/stats', goodsController.getStats);
 
+// 更新排序（必须在 /:id 之前）
+router.put('/sort', goodsController.updateSort);
+
 // 获取物品详情
 router.get('/:id', goodsController.getGoodsDetail);
 
