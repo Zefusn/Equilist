@@ -9,9 +9,9 @@
 
     <scroll-view scroll-y class="settings-scroll">
       <!-- 账号区域 -->
-      <view class="settings-group">
-        <view class="settings-item account-item" v-if="!isLogin" @tap="showLoginModal = true">
-          <view class="item-left">
+      <view class="account-section">
+        <view class="account-card" v-if="!isLogin" @tap="showLoginModal = true">
+          <view class="account-left">
             <image class="avatar" src="/static/default-avatar.png" mode="aspectFill" />
             <view class="user-info">
               <text class="nickname">点击登录</text>
@@ -20,13 +20,15 @@
           </view>
           <text class="item-arrow">›</text>
         </view>
-        <view class="settings-item account-item" v-else>
-          <view class="item-left">
-            <image class="avatar" :src="getAvatarUrl()" mode="aspectFill" />
-            <view class="user-info">
-              <text class="nickname">{{ userInfo.nickname }}</text>
-              <text class="user-no" v-if="userInfo.user_no">ID: {{ userInfo.user_no }}</text>
+        <view class="account-card" v-else>
+          <image class="avatar" :src="getAvatarUrl()" mode="aspectFill" />
+          <text class="nickname">{{ userInfo.nickname }}</text>
+          <view class="user-meta">
+            <view class="user-no-row" v-if="userInfo.user_no">
+              <text class="user-no-label">ID</text>
+              <text class="user-no-value">{{ userInfo.user_no }}</text>
             </view>
+            <text class="backup-hint" v-if="backupTime">最近备份：{{ backupTime }}</text>
           </view>
         </view>
       </view>
@@ -65,10 +67,7 @@
         </view>
         <view class="settings-item" @tap="cloudBackup">
           <text class="item-label">数据备份</text>
-          <view class="item-right">
-            <text class="item-hint" v-if="backupTime">{{ backupTime }}</text>
-            <text class="item-arrow">›</text>
-          </view>
+          <text class="item-arrow">›</text>
         </view>
         <view class="settings-item" @tap="cloudRestore">
           <text class="item-label">数据恢复</text>
@@ -759,39 +758,78 @@ export default {
   transform: scale(0.85);
 }
 
-/* 账号卡片 */
-.account-item {
-  padding: 36rpx 32rpx;
+/* 账号区域 */
+.account-section {
+  margin: 20rpx 24rpx;
+  border-radius: 20rpx;
+  overflow: hidden;
+  background: linear-gradient(135deg, #F5F7FA 0%, #E8EDF5 100%);
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
+}
+
+.account-card {
+  display: flex;
+  align-items: center;
+  padding: 36rpx;
+}
+
+.account-card:active {
+  background-color: rgba(0, 0, 0, 0.02);
 }
 
 /* 头像 */
 .avatar {
-  width: 108rpx;
-  height: 108rpx;
+  width: 112rpx;
+  height: 112rpx;
   border-radius: 50%;
-  background-color: #F2F2F7;
-  margin-right: 28rpx;
+  background-color: rgba(255, 255, 255, 0.8);
+  margin-right: 24rpx;
   flex-shrink: 0;
-}
-
-.user-info {
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.1);
 }
 
 .nickname {
-  font-size: 34rpx;
+  font-size: 36rpx;
   font-weight: 600;
   color: #1C1C1E;
+  line-height: 1.2;
+  flex: 1;
 }
 
-.login-hint {
-  font-size: 24rpx;
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6rpx;
+}
+
+.user-no-row {
+  display: inline-flex;
+  align-items: center;
+  background-color: #E5E5EA;
+  border-radius: 24rpx;
+  padding: 8rpx 18rpx;
+}
+
+.user-no-label {
+  font-size: 20rpx;
+  color: #8E8E93;
+  font-weight: 500;
+  margin-right: 6rpx;
+}
+
+.user-no-value {
+  font-size: 22rpx;
+  color: #636366;
+  font-weight: 500;
+}
+
+.backup-hint {
+  font-size: 22rpx;
   color: #8E8E93;
 }
 
-.user-no {
+.login-hint {
   font-size: 24rpx;
   color: #8E8E93;
 }
