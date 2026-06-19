@@ -185,12 +185,16 @@ export const getStatusBgColor = (status) => {
 
 /**
  * 计算使用天数
- * @param {string} buyTime - 购入日期 YYYY-MM-DD
+ * @param {string} buyTime - 购入日期 YYYY-MM-DD 或 ISO 格式
  * @returns {number} - 使用天数（最少1天）
  */
 export const calcUseDays = (buyTime) => {
   if (!buyTime) return 0
-  const buyDate = new Date(buyTime)
+  // 统一取日期部分 YYYY-MM-DD，避免时区问题
+  const dateStr = typeof buyTime === 'string' ? buyTime.substring(0, 10) : buyTime
+  const parts = String(dateStr).split('-')
+  if (parts.length !== 3) return 0
+  const buyDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
   const now = new Date()
   // 去掉时分秒，只算日期差
   buyDate.setHours(0, 0, 0, 0)

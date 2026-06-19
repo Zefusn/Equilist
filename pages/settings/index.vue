@@ -11,12 +11,10 @@
       <!-- 账号区域 -->
       <view class="account-section">
         <view class="account-card" v-if="!isLogin" @tap="showLoginModal = true">
-          <view class="account-left">
-            <image class="avatar" src="/static/default-avatar.png" mode="aspectFill" />
-            <view class="user-info">
-              <text class="nickname">点击登录</text>
-              <text class="login-hint">登录后可同步数据到云端</text>
-            </view>
+          <image class="avatar" src="/static/default-avatar.png" mode="aspectFill" />
+          <view class="login-info">
+            <text class="nickname">点击登录</text>
+            <text class="login-hint">登录后可同步数据到云端</text>
           </view>
           <text class="item-arrow">›</text>
         </view>
@@ -197,8 +195,8 @@ export default {
     this.loadUserInfo()
     this.loadSettings()
   },
-  onShow() {
-    this.loadUserInfo()
+  async onShow() {
+    await this.loadUserInfo()
     if (this.isLogin) {
       this.loadBackupInfo()
     }
@@ -786,6 +784,13 @@ export default {
   margin-right: 24rpx;
   flex-shrink: 0;
   box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.1);
+}
+
+.login-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  flex: 1;
 }
 
 .nickname {
